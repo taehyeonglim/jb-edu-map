@@ -1,4 +1,4 @@
-import { FlyToInterpolator, WebMercatorViewport } from "@deck.gl/core";
+import { FlyToInterpolator, WebMercatorViewport, type InteractionState } from "@deck.gl/core";
 
 import type { Bbox } from "@/lib/geo/geo";
 import type { HudRect, MapInsets } from "./useHudLayout";
@@ -213,6 +213,9 @@ export interface FrameOptions {
 
 const LEGEND_GAP = 12;
 const cornerOf = (legend?: HudRect | null) => (legend ? { left: legend.left - LEGEND_GAP, top: legend.top - LEGEND_GAP } : undefined);
+
+/** Whether a move is the user's. deck.gl says of the app's own flights only that they are under way, and of a wheel turned during one also what it does. */
+export const byHand = ({ inTransition, isDragging, isPanning, isZooming }: InteractionState) => !inTransition || !!(isDragging || isPanning || isZooming);
 
 /** Whether the camera still is where the app last put it. Flights end with rounding noise. */
 export function sameView(a: FitResult | null | undefined, b: FitResult | null | undefined): boolean {

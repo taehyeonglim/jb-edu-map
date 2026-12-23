@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { WebMercatorViewport } from "@deck.gl/core";
 
 import {
+  byHand,
   CONTROLLER,
   fitOverview,
   fitRegion,
@@ -293,6 +294,21 @@ describe("fitOverview — 외곽선을 알 때", () => {
     expect(box.left).toBeGreaterThanOrEqual(insets.left);
     expect(box.right).toBeLessThanOrEqual(size.width - insets.right);
     expect(box.bottom).toBeLessThanOrEqual(size.height - insets.bottom);
+  });
+});
+
+describe("byHand", () => {
+  it.each([
+    ["끌기", { isDragging: true, isPanning: true }],
+    ["확대 버튼", {}],
+    ["날아가는 중에 처음 굴린 휠", { inTransition: true, isZooming: true, isPanning: true }],
+    ["놓은 뒤 미끄러지기", { inTransition: true, isDragging: false, isPanning: true }],
+  ])("사용자가 움직인 것: %s", (_name, state) => {
+    expect(byHand(state)).toBe(true);
+  });
+  it("앱이 스스로 날아가는 것은 사용자가 움직인 것이 아니다", () => {
+    expect(byHand({ inTransition: true })).toBe(false);
+    expect(byHand({ inTransition: true, isDragging: false, isPanning: false, isZooming: false })).toBe(false);
   });
 });
 

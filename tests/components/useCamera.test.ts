@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import { useCamera } from "@/components/map/useCamera";
 import { pillarOnScreen } from "@/components/world/scale";
 import type { HudLayout } from "@/components/map/useHudLayout";
+import type { Look } from "@/components/map/scene";
 import type { RegionsFeatureCollection } from "@/lib/data/types";
 import type { School } from "@/lib/schools/types";
 
@@ -136,6 +137,32 @@ describe("useCamera", () => {
     // Closing its card moves nothing.
     rerender({ code: "52110", school: null, flight: 4 });
     expect(result.current.cameraViewState).toBe(school);
+  });
+
+  describe("입체와 평면을 바꾸면", () => {
+    const layout = layoutOf(1440, 900), elsewhere = { longitude: 127.1, latitude: 35.7, zoom: 11 };
+    const atSchool = () => {
+      const rendered = renderHook((props: { selectedSchool: School | null; look: Look }) => useCamera({ ...PLAIN, layout, ...props }), {
+        initialProps: { selectedSchool: null, look: "city" } as { selectedSchool: School | null; look: Look },
+      });
+      rendered.rerender({ selectedSchool: SCHOOL, look: "city" });
+      return rendered;
+    };
+
+    it("학교로 날아가던 중이어도 그 학교까지 간다", () => {
+      const { result, rerender } = atSchool(), goal = place(result.current.cameraViewState);
+      act(() => result.current.rememberViewState(elsewhere, false)); // halfway there
+      rerender({ selectedSchool: SCHOOL, look: "flat" });
+      expect(place(result.current.cameraViewState)).toEqual(goal);
+      expect(result.current.cameraViewState!.pitch).toBe(0);
+    });
+
+    it("사용자가 옮겨 둔 자리는 그대로 둔다", () => {
+      const { result, rerender } = atSchool();
+      act(() => result.current.rememberViewState(elsewhere));
+      rerender({ selectedSchool: SCHOOL, look: "flat" });
+      expect(place(result.current.cameraViewState)).toEqual(elsewhere);
+    });
   });
 
   describe("이야기", () => {

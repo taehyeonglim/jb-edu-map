@@ -223,7 +223,8 @@ export function useCamera({
       shot: shot ?? before?.shot ?? "overview",
       view: target ?? before?.view ?? overview,
     };
-    const from = target ?? (sceneOnly ? current : null);
+    // Another tilt alone keeps the place that the user has moved to; a map that is still flying keeps where it is going.
+    const from = target ?? (sceneOnly ? (moved.current || !before ? current : before.view) : null);
     if (!from || (!chosen && !sceneOnly && sameView(from, current))) return;
     const next: CameraViewState = {
       ...from,
@@ -235,7 +236,6 @@ export function useCamera({
       _nonce: ++sequence.current,
     };
     latest.current = next;
-    // Another tilt alone keeps the place that the user has moved to.
     if (target) moved.current = false;
     setCameraViewState(next);
   }, [

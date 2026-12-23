@@ -28,7 +28,7 @@ import type { School } from "@/lib/schools/types";
 import { HUD_THEME, THEME } from "@/lib/theme";
 import { useReducedMotion } from "@/lib/useReducedMotion";
 import BuildingStatus from "./BuildingStatus";
-import { CONTROLLER, SCHOOL_ZOOM, VIEW_LIMITS } from "./camera";
+import { byHand, CONTROLLER, SCHOOL_ZOOM, VIEW_LIMITS } from "./camera";
 import ContextLostNotice from "./ContextLostNotice";
 import { makeMapLayers } from "./layers/mapLayers";
 import MapLegend from "./MapLegend";
@@ -277,7 +277,7 @@ export default function DeckMap({
   });
   const onViewStateChange = useCallback(<T extends MapViewState>({ viewState, interactionState }: ViewStateChangeParameters<T>) => {
     const next = { ...viewState, bearing: 0, pitch: scenePitch(look, viewState.zoom, mobile) };
-    rememberViewState(next, !interactionState.inTransition);
+    rememberViewState(next, byHand(interactionState));
     noteZoom(next.zoom);
     return next;
   }, [rememberViewState, noteZoom, look, mobile]);
