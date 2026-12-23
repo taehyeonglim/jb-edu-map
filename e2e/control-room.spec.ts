@@ -5,7 +5,8 @@ for (const [width, height] of [[1440, 900], [1024, 768], [390, 844], [360, 640]]
     await page.setViewportSize({ width, height });
     await page.goto("/?scene=flat&region=52110&school=B000005959");
     const hud = page.getByTestId("school-hud");
-    await expect(hud).toBeVisible();
+    // The card comes with the map's first frame, which a software renderer may take seconds to draw.
+    await expect(hud).toBeVisible({ timeout: 20_000 });
     await expect.poll(() => page.evaluate(() => {
       const card = document.querySelector('[data-testid="school-hud"]')!.getBoundingClientRect();
       const map = document.getElementById("school-map")!.getBoundingClientRect();

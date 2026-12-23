@@ -1,0 +1,28 @@
+"use client";
+
+import { useMemo } from "react";
+import type { PickingInfo } from "@deck.gl/core";
+
+import type { IssueResource } from "@/lib/issues/types";
+import { chartValueText, type SchoolChartMetric } from "@/lib/schools/chart";
+import { schoolTooltipLines } from "@/lib/tooltipText";
+import { makeSchoolTooltip, makeTooltip } from "./tooltip";
+
+/** One tooltip for whatever is under the pointer: schools are plain rows, borders are GeoJSON features. */
+export function useMapTooltip(regionLines: (code: string) => string[] | null, chartMetric: SchoolChartMetric | null) {
+  return useMemo(() => {
+    const ofRegion = makeTooltip(regionLines);
+    const ofSchool = makeSchoolTooltip((school) => [
+      ...schoolTooltipLines(school),
+      ...(chartMetric ? [`${chartMetric.label}: ${chartValueText(chartMetric.value(school), chartMetric.unit)}`] : []),
+    ]);
+    return (info: PickingInfo) => {
+      const layer = info.layer?.id;
+      if (layer === "issue-resources") {
+        const resource = info.object as IssueResource | undefined;
+        return resource ? { text: `${resource.name}\n${resource.address ?? ""}` } : null;
+      }
+      return layer?.startsWith("schools") || layer === "school-columns" ? ofSchool(info) : ofRegion(info);
+    };
+  }, [regionLines, chartMetric]);
+}
