@@ -81,6 +81,23 @@ test("발밑이 아니라 빛기둥의 위쪽을 눌러도 그 학교가 선택�
   await expect(page.getByTestId("school-hud")).toContainText("전주화정초등학교");
 });
 
+test("브라우저 막대가 보이는 휴대폰에서도 고른 학교가 버튼과 출처 상자에 가리지 않는다", async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 659 });
+  await openWorld(page, "&school=B000005959");
+  await expect(page.getByText("건물 조회:")).toBeVisible();
+  for (const [width, height] of [[393, 659], [412, 732], [360, 640]]) {
+    await page.setViewportSize({ width, height });
+    // What lies over the ring that marks the school on the ground.
+    await expect.poll(() => page.evaluate(() => {
+      const ring = document.querySelector('[data-testid="school-hud-anchor"] circle')!.getBoundingClientRect();
+      return [innerWidth, ...[...document.querySelectorAll('[data-map-obstacle], [data-testid="school-hud"], .deck-widget')].filter((element) => {
+        const box = element.getBoundingClientRect();
+        return box.left < ring.right && box.right > ring.left && box.top < ring.bottom && box.bottom > ring.top;
+      }).map((element) => element.getAttribute("data-map-obstacle") ?? element.className)];
+    })).toEqual([width]);
+  }
+});
+
 test("평면 지도와 끈 빛 화면에서는 캔버스를 만들지 않는다", async ({ page }) => {
   await page.goto("/?scene=flat&world=gl");
   await ready(page);

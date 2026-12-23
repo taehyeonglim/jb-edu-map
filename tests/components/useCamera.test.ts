@@ -268,6 +268,21 @@ describe("useCamera", () => {
       expect(below).toBeGreaterThan(300);
     });
 
+    // The bars of the browser take their part: Safari and Chrome as they open a page.
+    it.each([[393, 659], [412, 732], [375, 553], [360, 640]])("낮은 화면(%s×%s)에서도 지도 출처를 적은 상자 뒤에 숨지 않는다", (width, height) => {
+      const low = { ...phoneOf(width, height), headroom: 90 };
+      for (const share of [0.02, 0.4]) {
+        const { result } = renderHook(() => useCamera({ ...PLAIN, layout: low, selectedSchool: SCHOOL, look: "world", mobile: true, pillarShare: () => share }));
+        const [x, y] = new WebMercatorViewport({ ...low.size, ...result.current.cameraViewState! }).project([SCHOOL.lng!, SCHOOL.lat!]);
+        const notes = { left: width - 12 - 243, bottom: 293 }, ring = 13;
+        expect(x + ring < notes.left || y - ring > notes.bottom, `${x}, ${y}`).toBe(true);
+        expect(x - ring).toBeGreaterThan(0);
+        // Under the buttons, and with room for its card below.
+        expect(y - ring).toBeGreaterThan(220);
+        expect(height - low.insets.bottom - y).toBeGreaterThan(120);
+      }
+    });
+
     it("화면보다 긴 기둥이면 카드 자리를 먼저 지킨다", () => {
       const { top, length, below } = pillarOf(1);
       expect(below).toBeGreaterThan(185);

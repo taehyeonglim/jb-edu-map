@@ -36,7 +36,7 @@ import MapOverlay from "./MapOverlay";
 import { scenePitch, type Look } from "./scene";
 import SchoolHud from "./SchoolHud";
 import { useBuildings } from "./useBuildings";
-import { useCamera } from "./useCamera";
+import { cardSaysName, useCamera } from "./useCamera";
 import { useEmdBoundaries } from "./useEmdBoundaries";
 import { useFontGate } from "./useFontGate";
 import { useGpu } from "./useGpu";
@@ -301,10 +301,13 @@ export default function DeckMap({
     () => bundle.regionsMain.features.map(({ properties: { code, name, labelPoint } }) => ({ code, name, position: labelPlaces?.[code] ?? labelPoint })),
     [bundle.regionsMain, labelPlaces],
   );
+  const cardShown = !!selectedSchool && !telling && !((settingsOpen || asking) && !!labelViewport && labelViewport.width < 1024);
+  const chosenShare = selectedSchool && hasCoordinates(selectedSchool) ? pillarShare?.(selectedSchool) : undefined;
   const visibleLabels = useVisibleLabels({
     viewport: labelViewport, fontReady, fontFamily, zoom,
     regions: regionLabels, regionText: texts.labelText, selectedCode,
     schools: positionedSchools, schoolText, schoolsVisible: schoolLabelsVisible, highlightedSchoolId, heightOfSchool,
+    cardSaysName: cardShown && !!labelViewport && cardSaysName(labelViewport, mobile, chosenShare ?? 0),
   });
   const buildings = useBuildings({ enabled: sceneChoice, scene, zoom, mobile, issueActive: !!issueModel });
   const emd = useEmdBoundaries(selectedCode, settings.emdEnabled);
@@ -414,13 +417,13 @@ export default function DeckMap({
           useDevicePixels={shoot?.ratio ?? Math.min(window.devicePixelRatio || 1, mobile ? 1 : 1.5)}
         />
       )}
-      {selectedSchool && labelViewport && !telling && !((settingsOpen || asking) && labelViewport.width < 1024) && (
+      {cardShown && labelViewport && (
         <SchoolHud
           school={selectedSchool}
           viewport={labelViewport}
           metric={metric}
           obstacles={hudLayout?.obstacles}
-          pillarShare={hasCoordinates(selectedSchool) ? pillarShare?.(selectedSchool) : undefined}
+          pillarShare={chosenShare}
           onClose={() => onHighlightSchool(null)}
           onStatistics={onSchoolStatistics}
         />

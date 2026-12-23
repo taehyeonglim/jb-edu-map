@@ -11,7 +11,7 @@ import type { RegionLabel } from "./layers/labelLayer";
 export const SCHOOL_LABEL_MIN_ZOOM = 15;
 
 /** The names that fit on the screen as it is now without covering each other. */
-export function useVisibleLabels({ viewport, fontReady, fontFamily, zoom, regions, regionText, selectedCode, schools, schoolText, schoolsVisible, highlightedSchoolId, heightOfSchool }: {
+export function useVisibleLabels({ viewport, fontReady, fontFamily, zoom, regions, regionText, selectedCode, schools, schoolText, schoolsVisible, highlightedSchoolId, cardSaysName, heightOfSchool }: {
   viewport: WebMercatorViewport | null;
   fontReady: boolean;
   fontFamily: string;
@@ -23,6 +23,8 @@ export function useVisibleLabels({ viewport, fontReady, fontFamily, zoom, region
   schoolText: (school: PositionedSchool) => string;
   schoolsVisible: boolean;
   highlightedSchoolId: string | null;
+  /** The card of the chosen school covers its name on the map, and says it. */
+  cardSaysName: boolean;
   heightOfSchool: (school: PositionedSchool) => number;
 }): { regions: RegionLabel[]; schools: PositionedSchool[] } {
   return useMemo(() => {
@@ -37,7 +39,7 @@ export function useVisibleLabels({ viewport, fontReady, fontFamily, zoom, region
     }));
     if (schoolsVisible) for (const value of schools) {
       const highlighted = value.id === highlightedSchoolId;
-      if (zoom < SCHOOL_LABEL_MIN_ZOOM && !highlighted) continue;
+      if (highlighted ? cardSaysName : zoom < SCHOOL_LABEL_MIN_ZOOM) continue;
       candidates.push({
         value: { kind: "school", value },
         position: [value.lng, value.lat, heightOfSchool(value)],
@@ -56,5 +58,5 @@ export function useVisibleLabels({ viewport, fontReady, fontFamily, zoom, region
       schools: placed.flatMap((entry) => (entry.kind === "school" ? [entry.value] : [])),
       regions: placed.flatMap((entry) => (entry.kind === "region" ? [entry.value] : [])),
     };
-  }, [viewport, fontReady, fontFamily, zoom, regions, regionText, selectedCode, schools, schoolText, schoolsVisible, highlightedSchoolId, heightOfSchool]);
+  }, [viewport, fontReady, fontFamily, zoom, regions, regionText, selectedCode, schools, schoolText, schoolsVisible, highlightedSchoolId, cardSaysName, heightOfSchool]);
 }
