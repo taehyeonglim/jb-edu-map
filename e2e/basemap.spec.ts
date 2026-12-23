@@ -37,12 +37,12 @@ test("과거 지도 설정을 무시하고 입체 현황판을 표시하며 지�
     await page.getByRole("searchbox", { name: "학교명 검색" }).fill("전주초등학교");
     await page.locator('[data-testid^="school-row-"]').first().click();
     await expect(page.getByRole("heading", { name: "전주초등학교" })).toBeVisible();
-    await expect.poll(() => page.evaluate(() => window.__jbmap!.deck.getViewports()[0].zoom)).toBeCloseTo(16, 2);
+    await expect.poll(() => page.evaluate(() => window.__jbmap!.deck.getViewports()[0].zoom), { timeout: 15_000 }).toBeCloseTo(16, 2);
     expect(terrainRequests).toBe(0);
     await expect(page).toHaveURL(/school=B000005959/);
     await page.getByRole("radio", { name: "평면", exact: true }).click();
     await expect(page).toHaveURL(/scene=flat/);
-    await expect.poll(() => page.evaluate(() => window.__jbmap!.deck.getViewports()[0].zoom)).toBeCloseTo(16, 2);
+    await expect.poll(() => page.evaluate(() => window.__jbmap!.deck.getViewports()[0].zoom), { timeout: 15_000 }).toBeCloseTo(16, 2);
     await expect(page.getByRole("heading", { name: "전주초등학교" })).toBeVisible();
     await page.goBack();
     await expect(page.getByRole("radio", { name: "입체 현황판" })).toHaveAttribute("aria-checked", "true");

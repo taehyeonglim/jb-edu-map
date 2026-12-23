@@ -83,10 +83,9 @@ try {
         await page.getByRole("button", { name: /전체 지표/ }).click();
         await page.getByRole("radio", { name: /^교원수/ }).click();
       } else {
-        await page
-          .getByRole("navigation", { name: "전체 지도 지표" })
-          .getByRole("button", { name: "교원수", exact: true })
-          .click();
+        const rail = page.getByRole("navigation", { name: "전체 지도 지표" });
+        await rail.getByText("교원·인프라", { exact: true }).click();
+        await rail.getByRole("button", { name: "교원수", exact: true }).click();
       }
       await page.waitForFunction(
         () =>

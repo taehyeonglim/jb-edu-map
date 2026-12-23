@@ -21,11 +21,18 @@ for (const [width, height] of [[1440, 900], [1024, 768], [390, 844], [360, 640]]
     await expect(page.getByRole("button", { name: "학교 HUD 닫기" })).toBeInViewport();
     if (width >= 1024) {
       const metrics = page.getByRole("navigation", { name: "전체 지도 지표" });
-      await expect(metrics.getByRole("button")).toHaveCount(18);
-      for (const button of await metrics.getByRole("button").all()) {
-        await expect(button).toBeInViewport();
-        expect((await button.boundingBox())!.height).toBe(28);
+      let reachable = 0;
+      for (const group of ["소규모·통폐합", "교원·인프라", "취약·특수", "규모"]) {
+        await metrics.getByText(group, { exact: true }).click();
+        await expect(metrics.getByRole("group", { name: group, exact: true })).toBeVisible();
+        for (const button of await metrics.getByRole("button").all()) {
+          await expect(button).toBeInViewport({ ratio: 1 });
+          expect((await button.boundingBox())!.height).toBe(28);
+          reachable++;
+        }
       }
+      expect(reachable).toBe(18);
+      expect((await metrics.boundingBox())!.height, "지표 버튼은 한 줄").toBeLessThan(40);
       await expect(page.getByRole("button", { name: "학교명", exact: true })).toBeVisible();
       await metrics.getByRole("button", { name: "학급수", exact: true }).click();
       await expect(page).toHaveURL(/indicator=classes_total/);
