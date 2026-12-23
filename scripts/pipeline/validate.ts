@@ -36,6 +36,10 @@
  *         field) — this is what actually validates the "특수학교 rows are
  *         legitimately coordinate-less, not silently dropped or broken"
  *         property that (a)-(d) deliberately skip past.
+ *  8. school-history.json / grades.json add up to the official totals and
+ *     the published series in every year, agree with the latest-year files,
+ *     and place every former site and closed school inside its 시군 — see
+ *     lib/check-history.ts.
  * Exits 1 and prints a table of every mismatch if any check fails.
  */
 import { assertIssueData } from "../../src/lib/issues/validate";
@@ -49,6 +53,7 @@ import type { IndicatorFile, Manifest, SchoolLevel, SeriesFile } from "../../src
 import type { ClosedSchoolsFile } from "../../src/lib/closedSchools/types";
 import type { RegionFeature } from "../../src/lib/geo/geo";
 import { pointInPolygon } from "./lib/point-in-polygon";
+import { checkHistory, type HistoryFiles } from "./lib/check-history";
 import type { School } from "./lib/schools";
 import type { SchoolsMatchReport } from "./lib/schools";
 import {
@@ -401,6 +406,17 @@ function main(): void {
   // (7) closed_schools* indicator files vs closed-schools.json — see
   // checkClosedSchools's own doc comment.
   checkClosedSchools(indicatorFiles);
+
+  // (8) every earlier year — see lib/check-history.ts.
+  const load = <T>(file: string) => loadJSON<T>(path.join(PUBLIC_DATA_DIR, file));
+  const historyFiles = {
+    schools: schoolData, history: load("school-history.json"), grades: load("grades.json"), issues: issueData, manifest,
+    districts: Object.fromEntries(REGION_TABLE.map(({ code }) => [code, load(`emd/${code}.geojson`)])),
+    series: Object.fromEntries(INDICATOR_IDS.map((id) => [id, load<SeriesFile>(`series/${id}.json`)]).filter(([, file]) => file)),
+  };
+  const absent = Object.entries(historyFiles).filter(([, file]) => !file).map(([name]) => name);
+  if (absent.length > 0) fail("8:history", `cannot check earlier years without ${absent.join(", ")} — run: npm run data:history`);
+  else for (const problem of checkHistory(historyFiles as HistoryFiles)) fail("8:history", problem);
 
   const matchReport = loadJSON<SchoolsMatchReport>(MATCH_REPORT_PATH);
   if (matchReport) {

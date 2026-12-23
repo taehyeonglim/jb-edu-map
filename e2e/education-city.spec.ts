@@ -56,7 +56,7 @@ test("school selection switches density to values, keeping the statewide scale",
     )
     .toBeCloseTo(16, 2);
   await expect.poll(() => layerIds(page)).not.toContain("education-density");
-  await expect(page.getByTestId("metric-legend")).toContainText("1,607명");
+  await expect(page.getByTestId("metric-legend")).toContainText("1,704명");
   await openMapSettings(page);
   await page.getByRole("radio", { name: "원통", exact: true }).click();
   await expect.poll(() => layerIds(page)).toContain("school-columns");

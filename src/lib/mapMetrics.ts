@@ -5,7 +5,7 @@ import { schoolChartMetric } from "./schools/chart";
 import { INDICATORS, indicatorById } from "./indicators/registry";
 import { METRIC_LABELS } from "./issues/registry";
 import { displayLabel, valueMap } from "./stats";
-import { makeColorScale, paletteFor } from "./colors";
+import { paletteFor, regionColorScale } from "./colors";
 import { PROVINCE_CODE, REGION_CODES } from "./geo/regions";
 import { ACTIVE_PROFILE } from "./profiles";
 import { formatWithUnit } from "./tooltipText";
@@ -104,8 +104,10 @@ export function buildMapMetric(
       ? bundle.schools.schools.filter((s) => s.level !== "special")
       : bundle.schools.schools;
   const values = population.map(value);
+  const surveys = issue ? [] : bundle.series[indicator]?.rows.map((row) => row.year) ?? [];
+  const span = surveys.length ? `${Math.min(...surveys)}~${Math.max(...surveys)}년` : null;
   const maximum = Math.max(
-    0,
+    issue ? 0 : bundle.manifest.indicators[indicator]?.schoolMax ?? 0,
     ...values.filter((v): v is number => v !== null && Number.isFinite(v)),
   );
   const kind: MapMetricKind = !metric
@@ -123,7 +125,7 @@ export function buildMapMetric(
     `${displayLabel(def, bundle.series)}${specialEducation ? " · 특수학교 포함" : ""}`;
   const unit = metric?.unit ?? def.unit;
   const map = valueMap(bundle.indicators[indicator]);
-  const regional = makeColorScale(def, map);
+  const regional = regionColorScale(bundle, def);
   const ramp = specialEducation ? SPECIAL_RAMP : METRIC_RAMP;
   const specialBreaks = specialEducation && kind === "value"
     ? (unit === "학급" ? SPECIAL_CLASS_BREAKS : SPECIAL_STUDENT_BREAKS) : null;
@@ -242,14 +244,14 @@ export function buildMapMetric(
   const note =
     issue?.note ??
     (kind === "density"
-      ? "학교 위치를 기준으로 한 분포입니다. 거주지나 통학권을 뜻하지 않습니다."
+      ? `학교 위치를 기준으로 한 분포입니다. 거주지나 통학권을 뜻하지 않습니다. 최댓값은 ${span} 조사 기준.`
       : kind === "region"
-        ? `시군 전체 집계 · 학교별 값으로 배분하지 않습니다.${regional.colorBuckets === "quantile" && !change ? " 색 구간: 고유값 5분위." : ""}`
+        ? `시군 전체 집계 · 학교별 값으로 배분하지 않습니다.${change ? "" : span ? ` 색 구간: ${span} 값${regional.colorBuckets === "quantile" ? "의 5분위" : " 전체 범위"}.` : regional.colorBuckets === "quantile" ? " 색 구간: 고유값 5분위." : ""}`
         : kind === "category"
           ? "본교 기준 · 분교 제외. 학교수는 해당 여부로 표시합니다."
           : specialEducation
             ? "일반학교 특수학급과 특수학교를 포함한 집계 · ◆ 특수학교"
-            : `${ACTIVE_PROFILE.province.shortName} 전체 학교 기준 · 밝은 색은 큰 값이며 적정·과밀 판정이 아닙니다.`);
+            : `${ACTIVE_PROFILE.province.shortName} 전체 학교의 ${span ? `${span} ` : ""}최댓값 기준 · 밝은 색은 큰 값이며 적정·과밀 판정이 아닙니다.`);
   if (issue?.metric === "school-size") legend = [
     { label: "1~60명", color: SCHOOL_SIZE_COLORS[0] },
     { label: "61~999명", color: SCHOOL_SIZE_COLORS[1] },

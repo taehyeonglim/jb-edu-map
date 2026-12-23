@@ -12,7 +12,7 @@ export interface School {
   id: string;
   name: string;
   level: SchoolLevel;
-  /** 운영상태 — the location source's own value (e.g. "운영") when the school has a location match, otherwise the raw KESS 상태 (e.g. "기존"/"신설") for a `locationMissingReason` row (see below) that has no location row to read this from. */
+  /** 운영상태 — the location source's own value (e.g. "운영") when the school has a location match, otherwise the raw KESS 상태 (e.g. "기존"/"신설") for a `locationMissingReason` row (see below) that has no location row to read this from. "<연도>년 조사" while an earlier survey is on screen, which does not say what the location source would have. */
   status: string;
   /** true for 분교장. */
   branch: boolean;
@@ -26,6 +26,13 @@ export interface School {
   studentsPerClass: number | null;
   small: boolean;
   kediCode?: string;
+  /**
+   * Only while an earlier survey is on screen (src/lib/history/year.ts): the
+   * 읍·면·동 the point stands in when the old site itself is not known.
+   */
+  near?: string;
+  /** Only while an earlier survey is on screen: what has changed about this school since. */
+  later?: { name?: string; moved?: true; closedIn?: number };
   /**
    * Set (and lat/lng both null) only when this school's 학교급 isn't covered
    * by LOCATION_SOURCE_LEVELS at all (currently: 특수학교 — the location

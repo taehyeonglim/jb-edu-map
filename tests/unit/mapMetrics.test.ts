@@ -7,6 +7,8 @@ import { buildMapMetric, MISSING_COLOR, ZERO_COLOR, SPECIAL_RAMP, SCHOOL_SIZE_CO
 import { INDICATORS } from "@/lib/indicators/registry";
 import { PUBLISHED_ISSUES } from "@/lib/issues/registry";
 import { buildIssueModel } from "@/lib/issues/model";
+import type { SchoolHistoryFile } from "@/lib/history/types";
+import { bundleForYear, factsForYear } from "@/lib/history/year";
 import {
   makeDensityLayer,
   supportsDensity,
@@ -21,6 +23,32 @@ beforeAll(async () => {
     async (url) => new Response(readFileSync(`public${url}`, "utf8")),
   );
   facts = JSON.parse(readFileSync("public/data/education-issues.json", "utf8"));
+});
+
+describe("one scale for every year", () => {
+  const history = JSON.parse(readFileSync("public/data/school-history.json", "utf8")) as SchoolHistoryFile;
+  const metricIn = (year: number, id: string) =>
+    buildMapMetric(bundleForYear(bundle, history, year), id, null, year === 2026 ? facts : factsForYear(facts, history, year));
+  const swatches = (year: number, id: string) => metricIn(year, id).legend.filter((item) => item.label !== "자료 없음");
+
+  it("measures every school against the largest one of all five surveys", () => {
+    expect(history.years.map((year) => metricIn(year, "students_total").maximum)).toEqual([1704, 1704, 1704, 1704, 1704]);
+    for (const { id } of INDICATORS)
+      for (const year of [2022, 2023, 2024, 2025]) expect(metricIn(year, id).maximum, `${id} ${year}`).toBe(metricIn(2026, id).maximum);
+  });
+
+  it("gives the same value the same colour in any year", () => {
+    for (const { id } of INDICATORS)
+      for (const year of [2022, 2023, 2024, 2025]) expect(swatches(year, id), `${id} ${year}`).toEqual(swatches(2026, id));
+  });
+
+  it("says that the classes cover all surveys", () => {
+    expect(metricIn(2026, "rural_school_share").note).toContain("2022~2026년");
+    expect(metricIn(2023, "students_total").note).toContain("2022~2026년");
+    // No yearly survey, no yearly scale.
+    expect(metricIn(2026, "closed_schools").note).toContain("고유값 5분위");
+    expect(metricIn(2026, "closed_schools").note).not.toContain("2022~2026년");
+  });
 });
 
 describe("education city metrics", () => {
@@ -129,7 +157,7 @@ describe("education city metrics", () => {
     const all = makeDensityLayer(schools, model, false);
     const one = makeDensityLayer(schools.slice(0, 1), model, true);
     expect(all.props.colorDomain).toEqual(one.props.colorDomain);
-    expect(model.maximum).toBe(1607);
+    expect(model.maximum).toBe(1704); // 전주화정초, 2023
     expect(supportsDensity({ features: new Set() } as unknown as Device)).toBe(
       false,
     );

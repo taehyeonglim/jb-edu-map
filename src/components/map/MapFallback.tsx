@@ -14,8 +14,7 @@ import type { IssueMapModel } from "@/lib/issues/types";
 import type { DataBundle } from "@/lib/data/types";
 import { regionName, type RegionCode } from "@/lib/geo/regions";
 import { indicatorById } from "@/lib/indicators/registry";
-import { makeColorScale } from "@/lib/colors";
-import { domainOf } from "@/lib/scales";
+import { regionColorScale } from "@/lib/colors";
 import { regionRankList } from "@/lib/selection";
 import { displayLabel, rank, valueMap } from "@/lib/stats";
 import { useEffect, useRef } from "react";
@@ -48,8 +47,8 @@ function rgbCss([r, g, b]: readonly number[]): string {
 /**
  * 현재 지표의 14개 시군 값을 순위 순 표로: 이름·값·순위·가로 막대(값 비율,
  * 지도와 같은 색). The bar's width normalizes over the SAME domain
- * `makeElevationScale`/the map's own bar height uses (`domainOf`), and its
- * color comes from the SAME `makeColorScale` the map's top faces use — so
+ * the colour scale covers (`regionColorScale().ticks`), and its
+ * color comes from the SAME `regionColorScale` the map uses — so
  * this table reads as a direct, consistent stand-in for the map, not a
  * separately-invented visualization.
  */
@@ -82,8 +81,8 @@ export default function MapFallback({ indicatorId, bundle, selectedCode, onSelec
   const label = displayLabel(def, bundle.series);
   const orderedCodes = regionRankList(map);
   const ranks = rank(map);
-  const { colorOf } = makeColorScale(def, map);
-  const [d0, d1] = domainOf(def, map);
+  const { colorOf, ticks } = regionColorScale(bundle, def);
+  const [d0, d1] = [ticks[0], ticks[ticks.length - 1]];
   const span = d1 - d0 || 1;
 
   return (

@@ -1,6 +1,6 @@
 "use client";
 
-import { makeColorScale } from "@/lib/colors";
+import { regionColorScale } from "@/lib/colors";
 import type { DataBundle } from "@/lib/data/types";
 import { regionName } from "@/lib/geo/regions";
 import { indicatorById } from "@/lib/indicators/registry";
@@ -41,7 +41,7 @@ export default function RegionList({ bundle, showTrend = true }: RegionListProps
   const label = displayLabel(def, bundle.series);
   const ranks = rank(map);
   const orderedCodes = regionRankList(map);
-  const { colorOf } = makeColorScale(def, map);
+  const { colorOf } = regionColorScale(bundle, def);
   const trendId = indicatorId === "students_change_5y" ? "students_total" : indicatorId;
   const trendDef = indicatorById(trendId)!;
   const provinceTrend = bundle.series[trendId] ? trend(bundle.series[trendId], PROVINCE_CODE) : [];

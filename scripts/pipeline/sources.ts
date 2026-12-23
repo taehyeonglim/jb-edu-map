@@ -215,6 +215,38 @@ export const OFFICIAL_TEACHERS_BY_LEVEL: Record<SchoolLevel, number> = {
   special: 482,
 };
 
+/**
+ * Province totals of the earlier surveys, as KEDI printed them: 「전북 간추린
+ * 통계」 표 1-1, https://school.kedi.re.kr/resources/mainData/g/<year>/전북.pdf
+ * (2022-2025 editions, read 2026-12-23). `schools` leaves out 분교장.
+ */
+export const OFFICIAL_EARLIER_YEARS: Record<number, Record<SchoolLevel, { schools: number; classes: number; students: number }>> = {
+  2022: {
+    elem: { schools: 421, classes: 5169, students: 91290 },
+    mid: { schools: 211, classes: 2143, students: 49084 },
+    high: { schools: 133, classes: 2269, students: 48265 },
+    special: { schools: 10, classes: 215, students: 1125 },
+  },
+  2023: {
+    elem: { schools: 420, classes: 5155, students: 87298 },
+    mid: { schools: 211, classes: 2146, students: 48073 },
+    high: { schools: 133, classes: 2268, students: 48245 },
+    special: { schools: 10, classes: 216, students: 1120 },
+  },
+  2024: {
+    elem: { schools: 415, classes: 5082, students: 82220 },
+    mid: { schools: 210, classes: 2164, students: 48014 },
+    high: { schools: 133, classes: 2256, students: 48561 },
+    special: { schools: 10, classes: 224, students: 1189 },
+  },
+  2025: {
+    elem: { schools: 407, classes: 4960, students: 75912 },
+    mid: { schools: 208, classes: 2191, students: 48660 },
+    high: { schools: 133, classes: 2247, students: 48191 },
+    special: { schools: 10, classes: 228, students: 1240 },
+  },
+};
+
 // ---------------------------------------------------------------------------
 // School location CSV (Task 4B — 한국교육시설안전원 초중등학교위치)
 // ---------------------------------------------------------------------------
@@ -355,7 +387,12 @@ export interface HeaderLabels {
   classroomLeveled: string;
   classroomOther: string;
   siteArea: string;
+  /** 1학년 … 6학년, in order. 중·고등학교 fill the last three with 0. */
+  gradeStudents: readonly string[];
 }
+
+/** How many grades each level has. 특수학교 is absent: the survey reports no grades for it. */
+export const GRADES_BY_LEVEL = { elem: 6, mid: 3, high: 3 } as const satisfies Partial<Record<SchoolLevel, number>>;
 
 const COMMON_HEADER_LABELS: Omit<HeaderLabels, "kediCode"> = {
   sido: "시도",
@@ -382,6 +419,7 @@ const COMMON_HEADER_LABELS: Omit<HeaderLabels, "kediCode"> = {
   classroomLeveled: "수준별교실",
   classroomOther: "기타교실",
   siteArea: "교지면적",
+  gradeStudents: [1, 2, 3, 4, 5, 6].map((grade) => `${grade}학년_학생수_계`),
 };
 
 /**

@@ -37,17 +37,17 @@ function clamp(value: number, lo: number, hi: number): number {
  * the data's own [min, max] (a ratio like 학급당 학생수 has no meaningful
  * zero baseline, and flooring it at 0 would compress the actually-useful
  * range). A zero-width domain (every region tied) widens to [min, min+1] so
- * downstream division never sees a zero denominator.
+ * downstream division never sees a zero denominator. `all` replaces the values
+ * of `map` when it holds one year of several.
  */
 export function domainOf(
   def: Pick<IndicatorDef, "domain" | "kind">,
   map: Map<string, number | null>,
+  all: readonly (number | null)[] = regionValues(map).map((r) => r.value),
 ): [number, number] {
   if (def.domain) return def.domain;
 
-  const values = regionValues(map)
-    .map((r) => r.value)
-    .filter((v): v is number => v !== null);
+  const values = all.filter((v): v is number => v !== null);
   if (values.length === 0) return [0, 1];
 
   const max = Math.max(...values);

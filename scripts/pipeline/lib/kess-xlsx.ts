@@ -10,12 +10,15 @@ import * as XLSX from "xlsx";
 import type { SchoolLevel } from "../../../src/lib/indicators/types";
 import {
   type AreaType,
+  GRADES_BY_LEVEL,
   type HeaderLabels,
   HEADER_MAP,
+  INCLUDED_STATUSES,
   KESS_SHEET_NAME,
   LEVEL_MAP,
   normalizeAreaType,
   normalizeStatus,
+  REGION_TABLE,
   regionCodeForName,
   type SchoolStatus,
 } from "../sources";
@@ -48,9 +51,18 @@ export interface SchoolRow {
   siteArea: number | null;
 }
 
+/** Student counts per grade, 1학년 first, for one 시군. */
+export type RegionGrades = Record<keyof typeof GRADES_BY_LEVEL, number[]>;
+
 export interface ReadSchoolSheetResult {
   referenceDate: string;
   rows: SchoolRow[];
+  /**
+   * Grade totals per 시군 code. A single school's grades stay inside this
+   * module: the parsed rows are committed, and in a small school a grade can
+   * be one or two children.
+   */
+  grades: Record<string, RegionGrades>;
   dropped: Record<string, number>;
 }
 
@@ -149,6 +161,12 @@ export function readSchoolSheet(buffer: Buffer, year: number): ReadSchoolSheetRe
     siteArea: resolve(labels.siteArea),
   } as const;
 
+  const gradeCols = labels.gradeStudents.map((label) => {
+    const index = resolve(label);
+    if (index === -1) throw new Error(`Column for "gradeStudents" (label ${JSON.stringify(label)}) not found in year ${year} header row`);
+    return index;
+  });
+
   for (const [key, index] of Object.entries(col)) {
     if (key === "kediCode") {
       if (labels.kediCode !== undefined && index === -1) {
@@ -168,6 +186,12 @@ export function readSchoolSheet(buffer: Buffer, year: number): ReadSchoolSheetRe
   };
 
   const schoolRows: SchoolRow[] = [];
+  const grades = Object.fromEntries(
+    REGION_TABLE.map((region) => [
+      region.code,
+      Object.fromEntries(Object.entries(GRADES_BY_LEVEL).map(([level, count]) => [level, new Array<number>(count).fill(0)])),
+    ]),
+  ) as Record<string, RegionGrades>;
 
   for (let i = headerRowIdx + 1; i < rows.length; i++) {
     const row = rows[i];
@@ -204,6 +228,16 @@ export function readSchoolSheet(buffer: Buffer, year: number): ReadSchoolSheetRe
       return value;
     };
 
+    if (level !== "special") {
+      const counts = gradeCols.slice(0, GRADES_BY_LEVEL[level]).map((index) => parseNumeric(row[index]) ?? 0);
+      const sum = counts.reduce((a, b) => a + b, 0);
+      const students = parseNumeric(row[col.students]) ?? 0;
+      if (sum !== students) {
+        throw new Error(`${year} ${row[col.name]}: grades add up to ${sum}, but the school reports ${students} students`);
+      }
+      if (INCLUDED_STATUSES.includes(status)) counts.forEach((count, grade) => (grades[regionCode][level][grade] += count));
+    }
+
     const kediCodeRaw = col.kediCode >= 0 ? row[col.kediCode] : null;
     const classrooms = sumNullable([
       parseNumeric(row[col.classroomGeneral]),
@@ -239,5 +273,5 @@ export function readSchoolSheet(buffer: Buffer, year: number): ReadSchoolSheetRe
     });
   }
 
-  return { referenceDate, rows: schoolRows, dropped };
+  return { referenceDate, rows: schoolRows, grades, dropped };
 }

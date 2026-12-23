@@ -21,7 +21,7 @@ import type {
 } from "../../src/lib/indicators/types";
 import type { ClosedSchoolsFile } from "../../src/lib/closedSchools/types";
 import type { SchoolsFile } from "../../src/lib/schools/types";
-import { aggregateIndicator } from "./lib/aggregate";
+import { aggregateIndicator, schoolMaximum } from "./lib/aggregate";
 import {
   aggregateClosedSchools,
   assertPublishedAtNotBeforeReferenceDate,
@@ -142,7 +142,8 @@ async function main(): Promise<void> {
 
     if (def.id === "students_total") studentsTotalSeriesRows = seriesRows;
 
-    manifestIndicators[def.id] = { years: [...years] };
+    const everyRow = [...interim.values()].flatMap((file) => file.rows).filter((row) => INCLUDED_STATUSES.includes(row.status));
+    manifestIndicators[def.id] = { years: [...years], schoolMax: schoolMaximum(def.aggregate, everyRow) };
     console.log(`[build-indicators] ${def.id}: indicators/${def.id}.json + series/${def.id}.json (${seriesRows.length} series rows)`);
   }
 
