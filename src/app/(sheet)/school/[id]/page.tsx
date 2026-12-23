@@ -8,6 +8,7 @@ import SheetTitle, { SheetLink } from "@/components/sheet/SheetTitle";
 import SizeDots from "@/components/sheet/SizeDots";
 import Sources, { SourceLink } from "@/components/sheet/Sources";
 import YearTable from "@/components/sheet/YearTable";
+import Words from "@/components/ui/Words";
 import { formatDecimal, formatInt } from "@/lib/format";
 import { HISTORY } from "@/lib/sheet/data";
 import { sheetMetadata } from "@/lib/sheet/metadata";
@@ -36,7 +37,7 @@ export default async function SchoolPage({ params }: Props) {
     <div className="sheet-hero">
       <div className="sheet-lead">
         <SheetTitle path={path} name={name} />
-        <p className="sheet-say">{lead.join(" ")}</p>
+        <p className="sheet-say"><Words>{lead.join(" ")}</Words></p>
         <p className="sheet-note"><Link href={regionPath(region.code)}>{region.name}</Link>{open ? "에 있는" : "에 있던"} {kind}입니다.{open && ` ${longDate(HISTORY.referenceDates[HISTORY.referenceDates.length - 1])} 기준입니다.`}</p>
         {notes.map((note) => <p key={note} className="sheet-note">{note}</p>)}
         <Link className="sheet-go" href={mapHref} prefetch={false}>지도에서 보기</Link>

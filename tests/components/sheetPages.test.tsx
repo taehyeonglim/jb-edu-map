@@ -83,7 +83,7 @@ describe("the page of a 시군", () => {
   it("opens with its pupils and says what one light stands for", async () => {
     await openRegion("52110");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("전주시");
-    expect(screen.getByText("학생 70,444명이 다닙니다. 전북 학생의 42.4%입니다. 2022년보다 9,815명 적습니다.")).toBeInTheDocument();
+    expect(document.body).toHaveTextContent("학생 70,444명이 다닙니다. 전북 학생의 42.4%입니다. 2022년보다 9,815명 적습니다.");
     expect(screen.getByText(/빛 하나가 학생 100명입니다/)).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "지도에서 보기" })).toHaveAttribute("href", "/?region=52110");
   });

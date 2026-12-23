@@ -254,7 +254,7 @@
 .cyber-story-text, .cyber-story-chart { animation: cyber-story-in .6s ease-out both; }
 @keyframes cyber-story-in { from { opacity: 0; } }
 .cyber-story h2 { font-size: 25px; font-weight: 700; line-height: 1.32; letter-spacing: -.035em; text-wrap: balance; }
-.cyber-story-number { font-variant-numeric: tabular-nums; }
+.cyber-story-number { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .cyber-story-text > p { margin-top: 6px; font-size: 15px; line-height: 1.6; text-wrap: pretty; }
 .cyber-story-text h2 + p { margin-top: 12px; }
 .cyber-story-chart { margin-top: 6px; font-size: 12px; }

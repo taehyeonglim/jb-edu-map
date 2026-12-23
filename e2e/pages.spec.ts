@@ -83,6 +83,28 @@ test("검색 엔진은 모든 페이지의 목록을 받는다", async ({ reques
   expect(robots).toMatch(/Sitemap: https?:\/\/.*\/sitemap\.xml/);
 });
 
+test("줄이 바뀌어도 숫자는 쉼표에서 나뉘지 않는다", async ({ page }) => {
+  for (const path of ["/region/52110", "/region/52130"]) {
+    await page.goto(path);
+    for (let width = 320; width <= 440; width += 8) {
+      await page.setViewportSize({ width, height: 700 });
+      expect(await page.evaluate(() => {
+        const broken: string[] = [], texts = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+        for (let text = texts.nextNode() as Text | null; text; text = texts.nextNode() as Text | null) {
+          for (const { 0: number, index } of text.data.matchAll(/\d{1,3}(,\d{3})+/g)) {
+            const range = document.createRange();
+            range.setStart(text, index);
+            range.setEnd(text, index + number.length);
+            const lines = new Set([...range.getClientRects()].filter((part) => part.width > 0).map((part) => Math.round(part.top)));
+            if (lines.size > 1) broken.push(`${number} in "${text.data}"`);
+          }
+        }
+        return broken;
+      }), `${path} at ${width}px`).toEqual([]);
+    }
+  }
+});
+
 test("학년 막대와 그 설명은 같은 색이다", async ({ page }) => {
   await page.goto("/region/52110");
   const colours = await page.locator(".sheet-grades").evaluate((chart) => ["p span span", ".grade-bar"].map((part) => getComputedStyle(chart.querySelector(part)!).backgroundColor));

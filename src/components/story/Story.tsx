@@ -4,6 +4,7 @@ import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState }
 
 import { prepareFinder } from "@/components/find/Finder";
 import GradeBars from "@/components/panels/GradeBars";
+import Words from "@/components/ui/Words";
 import { ARRIVE_MS, CHANGE_MS, soft } from "@/components/world/scale";
 import type { SceneNumber } from "@/lib/commands/mapCommand";
 import type { RunCommand } from "@/lib/commands/useMapCommand";
@@ -196,7 +197,7 @@ export default function Story({ at, latest, history, lights, waiting, busy, run,
                 {/* While the surveys go by, only the one they lead to is read out. */}
                 <span className="sr-only">{playing ? scene.steps[scene.steps.length - 1].headline : headline}</span>
               </h2>
-              {scene.body.map((sentence) => <p key={sentence}>{sentence}</p>)}
+              {scene.body.map((sentence) => <p key={sentence}><Words>{sentence}</Words></p>)}
             </div>
           </div>
           {pyramid && <div className="cyber-story-chart"><GradeBars {...pyramid} year={latestYear} /></div>}

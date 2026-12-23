@@ -8,6 +8,7 @@ import SheetSection from "@/components/sheet/SheetSection";
 import SheetTitle, { SheetLink } from "@/components/sheet/SheetTitle";
 import Sources from "@/components/sheet/Sources";
 import YearTable from "@/components/sheet/YearTable";
+import Words from "@/components/ui/Words";
 import { formatInt } from "@/lib/format";
 import { REGION_CODES } from "@/lib/geo/regions";
 import { ACTIVE_PROFILE } from "@/lib/profiles";
@@ -38,7 +39,7 @@ export default async function RegionPage({ params }: Props) {
     <div className="sheet-hero">
       <div className="sheet-lead">
         <SheetTitle path={regionPath(code)} name={name} />
-        <p className="sheet-say">{lead.join(" ")}</p>
+        <p className="sheet-say"><Words>{lead.join(" ")}</Words></p>
         <p className="sheet-note">{longDate(HISTORY.referenceDates[years.length - 1])} 기준입니다.</p>
         <Link className="sheet-go" href={mapHref} prefetch={false}>지도에서 보기</Link>
       </div>

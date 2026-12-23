@@ -54,7 +54,8 @@
 .sheet-years thead th:last-child, .sheet-years td:last-child { color: var(--color-ink); }
 .sheet-lights { display: block; width: calc(100% - 14px); max-width: 128px; }
 .sheet-years tbody th { padding: 10px 12px 10px 0; color: var(--color-ink-muted); font-weight: 400; line-height: 1.4; }
-.sheet-years tbody td { padding: 10px 0; color: var(--color-ink-muted); }
+/* With words kept together, Safari would break 70,444 after its comma. */
+.sheet-years tbody td { padding: 10px 0; color: var(--color-ink-muted); word-break: normal; }
 .sheet-years tbody tr + tr > * { border-top: 1px solid rgba(54,82,106,.5); }
 .sheet-years tbody tr:first-child > * { padding-block: 2px 14px; }
 .sheet-years tbody tr:first-child td { font-size: clamp(.8125rem, .4rem + 1.7vw, 1.75rem); font-weight: 600; letter-spacing: -.04em; }
