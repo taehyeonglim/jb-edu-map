@@ -4,6 +4,7 @@ import sharp from "sharp";
 
 import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
+import SitePreview from "@/app/opengraph-image";
 import { previewImage } from "@/lib/sheet/preview";
 import { REGION_CODES } from "@/lib/geo/regions";
 import { schoolSlugs } from "@/lib/sheet/school";
@@ -45,6 +46,13 @@ describe("the preview of a link", () => {
     for (const letter of "전주시가나") expect(wanted).toContain(letter);
     // The rest is the name of the map and the day of the survey, whatever the page is about.
     expect(wanted.size).toBeLessThan(40);
+  });
+
+  it("says for the map as a whole how many lights its picture shows", async () => {
+    const asked: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => { asked.push(decodeURIComponent(String(url))); throw new Error("offline"); }));
+    expect((await SitePreview()).headers.get("content-type")).toBe("image/jpeg");
+    for (const letter of "전북교육지도165,958명") expect(asked.join("")).toContain(letter);
   });
 
   it("has the size that messengers expect", async () => {

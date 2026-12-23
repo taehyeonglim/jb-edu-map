@@ -40,3 +40,6 @@ export function pictureOutline(code: string): [number, number][][] {
     });
   });
 }
+
+/** Without the islands that lie behind the words of a preview. */
+export const clearOfWords = (rings: [number, number][][]) => rings.filter((ring) => ring.some(([x, y]) => x > 440 || y > 300));

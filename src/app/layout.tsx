@@ -13,14 +13,8 @@ const notoSansKr = Noto_Sans_KR({
 });
 
 const siteDescription = `${ACTIVE_PROFILE.province.shortName}의 학교와 교육 현황을 지도에서 살펴보세요. 시군별 통계와 교육문제를 함께 비교할 수 있습니다.`;
-const socialImage = {
-  url: "/social-preview-v2.png",
-  width: 1200,
-  height: 630,
-  type: "image/png",
-  alt: `${siteTitle} — 학교 · 통계 · 교육문제를 살펴보는 교육 데이터 지도`,
-};
 
+/** The picture that goes with a link is made by opengraph-image.tsx. */
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: siteTitle,
@@ -33,13 +27,11 @@ export const metadata: Metadata = {
     siteName: siteTitle,
     title: siteTitle,
     description: siteDescription,
-    images: [socialImage],
   },
   twitter: {
     card: "summary_large_image",
     title: siteTitle,
     description: siteDescription,
-    images: [socialImage],
   },
 };
 

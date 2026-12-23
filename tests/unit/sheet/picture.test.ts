@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import sharp from "sharp";
 
-import { pictureOutline, pictureSpot, PICTURE } from "@/lib/sheet/picture";
+import { clearOfWords, pictureOutline, pictureSpot, PICTURE } from "@/lib/sheet/picture";
 import type { SchoolsFile } from "@/lib/schools/types";
 
 const { schools, referenceDate } = JSON.parse(readFileSync("public/data/schools.json", "utf8")) as SchoolsFile;
@@ -27,6 +27,13 @@ describe("the picture of the province", () => {
       expect(y, name).toBeGreaterThan(200);
       expect(y, name).toBeLessThan(PICTURE.height - 30);
     }
+  });
+
+  it("leaves out the outline of 어청도, which would cross the words of a preview, and nothing else", () => {
+    const gunsan = pictureOutline("52130"), left = clearOfWords(gunsan);
+    expect(left).toHaveLength(gunsan.length - 1);
+    expect(gunsan.find((ring) => !left.includes(ring))![0][0]).toBeLessThan(420);
+    for (const code of ["52110", "52180", "52790", "52800"]) expect(clearOfWords(pictureOutline(code))).toEqual(pictureOutline(code));
   });
 
   it("knows where the lights are: they are brighter there than the land around", async () => {

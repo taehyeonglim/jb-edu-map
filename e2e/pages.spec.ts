@@ -52,6 +52,20 @@ test("보낸 링크에는 그 학교의 이름, 숫자, 그림이 딸려 간다"
   }
 });
 
+test("지도의 링크에는 실제 자료로 찍은 사진이 딸려 간다", async ({ page, request }) => {
+  await page.goto("/");
+  const meta = (key: string) => page.locator(`meta[property="${key}"], meta[name="${key}"]`).getAttribute("content");
+  expect(await meta("og:title")).toBe("전북교육지도");
+  expect(await meta("twitter:card")).toBe("summary_large_image");
+  expect(await meta("twitter:image")).toBe(await meta("og:image"));
+  const image = new URL((await meta("og:image"))!);
+  expect(image.pathname).toMatch(/^\/opengraph-image/);
+  const answer = await request.get(image.pathname + image.search);
+  expect(answer.status()).toBe(200);
+  expect(answer.headers()["content-type"]).toMatch(/^image\/(png|jpeg)/);
+  expect((await answer.body()).length).toBeGreaterThan(50_000);
+});
+
 test("폐교한 학교도 찾을 수 있고, 없는 학교는 지도로 안내한다", async ({ page }) => {
   expect((await page.goto("/school/closed-geumam-gunsan"))!.status()).toBe(200);
   await expect(page.getByText("2025년 조사부터 폐교입니다.")).toBeVisible();
