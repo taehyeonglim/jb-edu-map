@@ -2,6 +2,7 @@
 
 import { useCallback, useMemo, useState } from "react";
 
+import { useReconnects } from "@/lib/offline/state";
 import { makeBuildingLayer } from "./layers/buildingLayer";
 import { buildingsActive, type Scene } from "./scene";
 
@@ -32,10 +33,11 @@ export function useBuildings({ enabled, scene, zoom, mobile, issueActive }: {
     setFailed(new Set());
     setAttempt((n) => n + 1);
   }, []);
+  const tries = attempt + useReconnects();
   const visible = enabled && buildingsActive(scene, zoom, mobile);
   const layer = useMemo(
-    () => (visible ? makeBuildingLayer({ mobile, issueActive, retry: attempt, onStatus }) : null),
-    [visible, mobile, issueActive, attempt, onStatus],
+    () => (visible ? makeBuildingLayer({ mobile, issueActive, retry: tries, onStatus }) : null),
+    [visible, mobile, issueActive, tries, onStatus],
   );
   return { layer, visible, fetchedAt, incomplete: failed.size > 0, retry };
 }

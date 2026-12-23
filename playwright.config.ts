@@ -67,6 +67,8 @@ export default defineConfig({
   expect: { timeout: process.env.CI ? 15_000 : 5_000 },
   use: {
     baseURL: BASE_URL,
+    // Requests that go through a service worker escape `page.route`. Only e2e/offline.spec.ts lets it in.
+    serviceWorkers: "block",
     // CI (software-GL runner): emulate prefers-reduced-motion so the app's own
     // reduced-motion path (useCamera/useReducedMotion → transitionDuration 0,
     // layers' `transitions` omitted) makes camera fly-to and layer morphs

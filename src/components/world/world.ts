@@ -144,7 +144,7 @@ export async function createWorld({ canvas, assets, relief, edges, forceWebGL, c
       u.gain.value = 1 + 2.2 * sparse;
       u.girth.value = 2.6 + 1.6 * ramp(8.5, 12, zoom) + 5.2 * near;
       u.contour.value = 1 - ramp(9.2, 10.2, zoom); // 6 m height steps look ragged up close
-      u.detail.value = 1 - 0.55 * ramp(9.2, 10.9, zoom);
+      u.detail.value = 1 - 0.55 * ramp(9.2, 10.9, zoom) - 0.37 * ramp(11.8, 14.5, zoom);
       u.over.value = roads ? ramp(STREET_FROM, STREET_TO, zoom) : 0;
       u.plate.value = between("plate", ease);
       u.exact.value = between("exact", ease);

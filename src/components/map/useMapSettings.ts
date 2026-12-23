@@ -3,6 +3,7 @@
 import { useMemo, useState } from "react";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 
+import { useReconnects } from "@/lib/offline/state";
 import { afterFilterUpdate } from "@/lib/state/filterHistory";
 import { readBasemapPref, writeBasemapPref, type BasemapMode } from "./basemapPref";
 import { readEmdPref, writeEmdPref } from "./emdPref";
@@ -35,10 +36,13 @@ export function useMapSettings({ scene, setScene, sceneChoice, regionMetric }: {
   const [emdEnabled, setEmdEnabled] = useState(readEmdPref);
   const [chosenBasemap, setBasemap] = useState(readBasemapPref);
   const basemap: BasemapMode = VWORLD_KEY ? chosenBasemap : "off";
-  const basemapLayer = useMemo(
-    () => (VWORLD_KEY && basemap !== "off" ? makeBasemapLayer(VWORLD_KEY, basemap) : null),
-    [basemap],
-  );
+  const reconnects = useReconnects();
+  const [roadless, setRoadless] = useState(false);
+  const basemapLayer = useMemo(() => {
+    if (!VWORLD_KEY || basemap === "off") return null;
+    const had = new Set<boolean>();
+    return makeBasemapLayer(VWORLD_KEY, basemap, reconnects, (loaded) => setRoadless(!had.add(loaded).has(true)));
+  }, [basemap, reconnects]);
 
   const items = useMemo<MapOverlayItem[]>(() => {
     const list: MapOverlayItem[] = [];
@@ -107,5 +111,9 @@ export function useMapSettings({ scene, setScene, sceneChoice, regionMetric }: {
     return list;
   }, [basemap, scene, setScene, sceneChoice, schoolChart, setSchoolChart, regionMetric, showContextSchools, showSchoolNames, emdEnabled]);
 
-  return { schoolChart, showSchoolNames, showContextSchools, emdEnabled, basemap, basemapLayer, items };
+  return {
+    schoolChart, showSchoolNames, showContextSchools, emdEnabled, basemap, basemapLayer, items,
+    /** Whether there is a road map. Without a connection, or while VWorld is down, not a single tile arrives. */
+    roads: basemap !== "off" && !roadless,
+  };
 }

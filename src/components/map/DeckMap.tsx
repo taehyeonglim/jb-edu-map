@@ -6,6 +6,7 @@ import { MapView, type MapViewState, type ViewStateChangeParameters } from "@dec
 import { DarkGlassTheme, ResetViewWidget, ZoomWidget } from "@deck.gl/widgets";
 import "@deck.gl/widgets/stylesheet.css";
 
+import OfflineNotice from "@/components/offline/OfflineNotice";
 import type { MapViewport } from "@/components/world/cameraSync";
 import { marksFor, placeKey } from "@/components/world/marks";
 import { STREET_FROM } from "@/components/world/scale";
@@ -19,6 +20,7 @@ import { indicatorById } from "@/lib/indicators/registry";
 import type { EducationIssuesFile, IssueMapModel } from "@/lib/issues/types";
 import { marksOf } from "@/lib/legend";
 import { buildMapMetric, metricSchoolLabel, metricSchoolLabelCharset, type MapMetricSpec } from "@/lib/mapMetrics";
+import { useOnline } from "@/lib/offline/state";
 import { ACTIVE_PROFILE } from "@/lib/profiles";
 import { chartHeight, schoolChartMetric } from "@/lib/schools/chart";
 import { hasCoordinates, type PositionedSchool } from "@/lib/schools/filter";
@@ -157,6 +159,7 @@ export default function DeckMap({
   const gpu = useGpu(containerRef);
   const { scene, setScene, enabled: sceneChoice } = useScene();
   const world = useWorld(scene === "city");
+  const online = useOnline();
   const { able } = world;
   useEffect(() => {
     onLights?.(able);
@@ -307,7 +310,7 @@ export default function DeckMap({
   const emd = useEmdBoundaries(selectedCode, settings.emdEnabled);
   // Constant without the scene, so the plain map rebuilds its layers no more often than it has to.
   const worldZoom = world.on ? zoom : 0;
-  const posing = shoot !== null, roads = settings.basemap !== "off" && !posing;
+  const posing = shoot !== null, roads = settings.roads && !posing;
   const worldLayers = useMemo(
     () => (world.on ? { zoom: worldZoom, ready: world.backend !== null, raised: raised !== null, roads } : null),
     [world.on, worldZoom, world.backend, raised, roads],
@@ -445,9 +448,10 @@ export default function DeckMap({
         expanded={settingsOpen}
         onExpandedChange={setSettingsOpen}
         items={settings.items}
-        attribution={world.on && (zoom < STREET_FROM || settings.basemap === "off") ? TERRAIN_ATTRIBUTION : settings.basemap !== "off" ? BASEMAP_ATTRIBUTION : undefined}
+        attribution={world.on && (zoom < STREET_FROM || !settings.roads) ? TERRAIN_ATTRIBUTION : settings.basemap !== "off" ? BASEMAP_ATTRIBUTION : undefined}
       >
-        {scene === "city" && !(world.on && zoom < BUILDINGS_HINT_FROM) && (buildings.visible || !telling) && (
+        <OfflineNotice />
+        {scene === "city" && !(world.on && zoom < BUILDINGS_HINT_FROM) && (buildings.visible ? online || buildings.fetchedAt : online && !telling) && (
           <BuildingStatus visible={buildings.visible} fetchedAt={buildings.fetchedAt} incomplete={buildings.incomplete} onRetry={buildings.retry} />
         )}
       </MapOverlay>

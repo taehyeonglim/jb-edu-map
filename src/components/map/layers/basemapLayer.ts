@@ -79,8 +79,12 @@ const TILE_MIN_ZOOM = 6;
  * decides WHETHER to call this factory at all (gated on
  * `NEXT_PUBLIC_VWORLD_KEY` being set and the mode not being `off`); this
  * function itself does no key validation.
+ *
+ * `reconnects`: a new number loads all tiles again. A tile that failed counts
+ * as loaded, so without this it would stay empty after the connection is back.
+ * `onTile` hears of every tile whether it could be had.
  */
-export function makeBasemapLayer(key: string, tiles: BasemapTiles) {
+export function makeBasemapLayer(key: string, tiles: BasemapTiles, reconnects = 0, onTile: (loaded: boolean) => void = () => {}) {
   const source = TILE_SOURCE[tiles];
   return new TileLayer<ImageBitmap, { shadowEnabled: boolean }>({
     id: "basemap",
@@ -101,7 +105,9 @@ export function makeBasemapLayer(key: string, tiles: BasemapTiles) {
     // e2e/fixtures.ts, which stubs the VWorld route for exactly this
     // reason), and this is the second line of defense for any tile request
     // that fails anyway (network hiccup, bad key XML response, ...).
-    onTileError: () => {},
+    onTileError: () => onTile(false),
+    onTileLoad: () => onTile(true),
+    updateTriggers: { getTileData: reconnects },
     shadowEnabled: false,
     pickable: false,
     parameters: { depthWriteEnabled: false },

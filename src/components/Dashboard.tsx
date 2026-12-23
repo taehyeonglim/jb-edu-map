@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 
 import Ask, { prepareAsk } from "@/components/ask/Ask";
 import Finder from "@/components/find/Finder";
+import KeepOffline from "@/components/offline/KeepOffline";
 import SavePicture from "@/components/picture/SavePicture";
 import Story from "@/components/story/Story";
 import { worldChoice } from "@/components/world/capability";
@@ -739,6 +740,7 @@ function DashboardInner({
         onAsk={canAsk ? openAsk : undefined}
       />
       <SavePicture open={saving} onOpenChange={setSaving} onShoot={setShoot} captionOf={captionOf} />
+      <KeepOffline ready={live} />
     </div>
   );
 }
