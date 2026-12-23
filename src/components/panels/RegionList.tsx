@@ -6,6 +6,7 @@ import { regionName } from "@/lib/geo/regions";
 import { indicatorById } from "@/lib/indicators/registry";
 import { regionRankList } from "@/lib/selection";
 import { displayLabel, rank, valueMap } from "@/lib/stats";
+import { useYearOfChart } from "@/lib/history/YearProvider";
 import { useMapQuery } from "@/lib/state/urlState";
 import TimeSeriesChart from "@/components/ui/TimeSeriesChart";
 import { PROVINCE_CODE } from "@/lib/geo/regions";
@@ -32,6 +33,7 @@ function rgbCss([r, g, b]: readonly number[]): string {
  */
 export default function RegionList({ bundle, showTrend = true }: RegionListProps) {
   const { indicatorId, regionCode, setRegion, setIndicator } = useMapQuery();
+  const yearOfChart = useYearOfChart();
 
   const def = indicatorById(indicatorId);
   if (!def) throw new Error(`RegionList: unknown indicatorId "${indicatorId}"`);
@@ -71,6 +73,7 @@ export default function RegionList({ bundle, showTrend = true }: RegionListProps
           unit={trendDef.unit}
           format={trendDef.format}
           onShowStudents={indicatorId === "students_change_5y" ? () => setIndicator("students_total") : undefined}
+          {...yearOfChart}
         />
       </div>}
     </div>

@@ -1,10 +1,12 @@
 import { readFileSync } from "node:fs";
+import { WebMercatorViewport } from "@deck.gl/core";
 import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { useCamera } from "@/components/map/useCamera";
 import type { HudLayout } from "@/components/map/useHudLayout";
 import type { RegionsFeatureCollection } from "@/lib/data/types";
+import type { School } from "@/lib/schools/types";
 
 const REGIONS = JSON.parse(readFileSync("public/data/regions.geojson", "utf8")) as RegionsFeatureCollection;
 
@@ -13,9 +15,19 @@ function layoutOf(width: number, height: number, insets: Partial<HudLayout["inse
     size: { width, height },
     insets: { top: 178, right: 12, bottom: 12, left: 12, ...insets },
     legend: { left: width - 292, top: height - 181, width: 280, height: 169 },
+    peek: null,
     obstacles: [],
   };
 }
+/** A phone: the years above the legend strip, and the summary bar above the years. */
+const phoneOf = (width: number, height: number): HudLayout => ({
+  size: { width, height },
+  insets: { top: 180, right: 12, bottom: 134, left: 12 },
+  legend: { left: width - 320, top: height - 69, width: 308, height: 57 },
+  peek: { left: 64, top: height - 174, width: width - 76, height: 44 },
+  obstacles: [],
+});
+const SCHOOL = (JSON.parse(readFileSync("public/data/schools.json", "utf8")).schools as School[]).find((school) => school.name === "전주초등학교")!;
 
 function setup(layout: HudLayout | null, selectedCode: string | null = null) {
   return renderHook(
@@ -82,9 +94,31 @@ describe("useCamera", () => {
       size: { width: 390, height: 844 },
       insets: { top: 180, right: 12, bottom: 12, left: 12 },
       legend: { left: 68, top: 762, width: 310, height: 70 },
+      peek: null,
       obstacles: [],
     };
     const { result } = setup(phone, "52110");
     expect(result.current.cameraViewState!.minZoom).toBeLessThanOrEqual(result.current.overview!.zoom);
+  });
+
+  it("작은 휴대폰(375×553)에서도 요약 막대가 전북을 가리지 않는다", () => {
+    const phone = phoneOf(375, 553);
+    const { result } = renderHook(() => useCamera(phone, REGIONS, null, false, null, 0, "flat", true));
+    const viewport = new WebMercatorViewport({ ...phone.size, ...result.current.cameraViewState! });
+    const lowest = Math.max(...REGIONS.features.flatMap(({ geometry }) =>
+      (geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates)
+        .flatMap((polygon) => polygon[0].map((point) => viewport.project(point)[1]))));
+    expect(lowest).toBeLessThan(phone.peek!.top);
+  });
+
+  it.each([
+    ["휴대폰", phoneOf(390, 844), true, 440],
+    ["데스크톱", layoutOf(1440, 900, { bottom: 84 }), false, 320],
+  ])("학교를 고르면 %s에서도 학교 카드가 들어갈 자리를 위에 남긴다", (_, layout, mobile, room) => {
+    const { result } = renderHook(() => useCamera(layout, REGIONS, null, false, SCHOOL, 0, "city", mobile));
+    const [, y] = new WebMercatorViewport({ ...layout.size, ...result.current.cameraViewState! }).project([SCHOOL.lng!, SCHOOL.lat!]);
+    expect(y - layout.insets.top).toBeGreaterThan(room);
+    // Still clear of whatever stays along the bottom.
+    expect(y).toBeLessThan(layout.size.height - layout.insets.bottom - 24);
   });
 });

@@ -1,6 +1,6 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import TimeSeriesChart from "@/components/ui/TimeSeriesChart";
 
 describe("TimeSeriesChart", () => {
@@ -41,6 +41,20 @@ describe("TimeSeriesChart", () => {
     await user.click(within(chart).getByRole("button", { name: /2023/ }));
     expect(chart).toHaveTextContent("2023년 90명");
     expect(chart).toHaveTextContent("전년 대비 −10명");
+  });
+
+  it("follows the survey on screen and changes it when one is told how", async () => {
+    const user = userEvent.setup();
+    const onYear = vi.fn();
+    const chart = (year: number) => <TimeSeriesChart place="전주시" label="학생수" unit="명" format={String} year={year} onYear={onYear}
+      data={[{ year: 2022, value: 100 }, { year: 2023, value: 90 }, { year: 2024, value: 85 }]} />;
+    const { rerender } = render(chart(2023));
+    expect(screen.getByRole("region")).toHaveTextContent("2023년 90명");
+    await user.click(screen.getByRole("button", { name: /2022/ }));
+    expect(onYear).toHaveBeenCalledExactlyOnceWith(2022);
+    expect(screen.getByRole("region")).toHaveTextContent("2023년 90명");
+    rerender(chart(2022));
+    expect(screen.getByRole("region")).toHaveTextContent("2022년 100명");
   });
 
   it("keeps missing years blank and expresses share changes in percentage points", async () => {

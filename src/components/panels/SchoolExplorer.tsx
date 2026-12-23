@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import SchoolYears from "./SchoolYears";
 import type { SchoolsFile } from "@/lib/schools/types";
 import { downloadCsv, schoolCsv } from "@/lib/export";
 
@@ -59,7 +60,7 @@ export function SchoolDetail({
         <div>
           <p className="text-xs text-ink-muted">
             {regionName(school.regionCode as RegionCode)} ·{" "}
-            {SCHOOL_LEVEL_LABELS[school.level]}
+            {SCHOOL_LEVEL_LABELS[school.level]} · {school.status}
           </p>
           <h2 className="mt-1 font-semibold">{school.name}</h2>
         </div>
@@ -89,6 +90,7 @@ export function SchoolDetail({
           </div>
         ))}
       </dl>
+      <SchoolYears school={school} />
       {school.locationSource && (
         <div className="mt-3 text-xs text-ink-muted">
           <p>{school.locationSource.address}</p>

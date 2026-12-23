@@ -41,6 +41,14 @@ export function formatDelta(def: IndicatorDef, delta: number): string {
   return delta < 0 ? `-${formatted}` : `+${formatted}`;
 }
 
+/** "2022년보다 23,806명 적음". The difference of two shares is in points, not percent. */
+export function formatChangeSince(def: IndicatorDef, year: number, difference: number): string {
+  if (difference === 0) return `${year}년과 같음`;
+  const amount = formatWithUnit(def, Math.abs(difference)) + (def.unit === "%" ? "p" : "");
+  const [more, less] = def.kind === "count" ? ["많음", "적음"] : ["높음", "낮음"];
+  return `${year}년보다 ${amount} ${difference > 0 ? more : less}`;
+}
+
 /**
  * "42.4%" — the count-kind "${ACTIVE_PROFILE.province.shortName} 대비 비중" figure (시군값 / 52000값 × 100,
  * 소수 1자리). No sign, unlike formatDelta: a share is always >= 0, not a

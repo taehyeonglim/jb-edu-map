@@ -1,6 +1,11 @@
 import type { School } from "./types";
 import type { SchoolLevel } from "../indicators/types";
 
+export type PositionedSchool = School & { lat: number; lng: number };
+export function hasCoordinates(school: School): school is PositionedSchool {
+  return school.lat !== null && school.lng !== null;
+}
+
 export interface SchoolFilters {
   name: string;
   regionCode: string | null;

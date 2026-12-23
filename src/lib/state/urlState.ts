@@ -11,7 +11,7 @@
  */
 "use client";
 
-import { parseAsString, parseAsStringLiteral, throttle, useQueryStates } from "nuqs";
+import { parseAsInteger, parseAsString, parseAsStringLiteral, throttle, useQueryStates } from "nuqs";
 import type { SchoolFilters } from "../schools/filter";
 import { afterFilterUpdate, trackFilterUpdate } from "./filterHistory";
 
@@ -46,6 +46,8 @@ export const mapQueryParsers = {
   q: parseAsString.withDefault(""),
   schoolLevel: parseAsStringLiteral(["all", "elem", "mid", "high", "special"] as const).withDefault("all"),
   indicator: indicatorParser,
+  // The survey year; absent for the newest one, so plain links stay current after a data update.
+  year: parseAsInteger,
   region: regionParser,
   view: parseAsStringLiteral(MAP_VIEWS).withDefault("schools"),
   issue: parseAsStringLiteral(ISSUE_IDS),
@@ -74,6 +76,9 @@ export interface MapQuery {
   setIssue: (id: string | null, metric?: string) => void;
   setIssueMetric: (metric: string) => void;
   indicatorId: string;
+  /** What the address asks for. The year on screen is useYear().year: not every year exists or is loaded. */
+  year: number | null;
+  setYear: (year: number | null) => void;
   regionCode: RegionCode | null;
   /** Replaces the current history entry — switching indicators doesn't clutter back/forward. */
   setIndicator: (id: string) => void;
@@ -96,7 +101,7 @@ export interface MapQuery {
  * drilling of the setters is needed.
  */
 export function useMapQuery(): MapQuery {
-  const [{ q, schoolLevel, indicator, region, view, issue, issueMetric, compareRegion, issueLevel, zeroEntrants }, setQuery] = useQueryStates(mapQueryParsers, {
+  const [{ q, schoolLevel, indicator, year, region, view, issue, issueMetric, compareRegion, issueLevel, zeroEntrants }, setQuery] = useQueryStates(mapQueryParsers, {
     history: "replace",
     shallow: true,
   });
@@ -107,7 +112,7 @@ export function useMapQuery(): MapQuery {
     schoolLevel,
     setSearch(name) { trackFilterUpdate(setQuery({ q: name })); },
     setSchoolLevel(level) { trackFilterUpdate(setQuery({ schoolLevel: level })); },
-    resetFilters() { trackFilterUpdate(setQuery({ q: null, schoolLevel: null, region: null, compareRegion: null }, { limitUrlUpdates: throttle(0) })); },
+    resetFilters() { trackFilterUpdate(setQuery({ q: null, schoolLevel: null, year: null, region: null, compareRegion: null }, { limitUrlUpdates: throttle(0) })); },
     view,
     compareRegion: region && compareRegion !== region ? compareRegion : null,
     issueLevel,
@@ -129,6 +134,8 @@ export function useMapQuery(): MapQuery {
       if (definition) void setQuery({ issueMetric: resolveIssueMetric(definition, metric) });
     },
     indicatorId: indicator,
+    year,
+    setYear(next) { void setQuery({ year: next }); },
     regionCode: region,
     setIndicator(id) {
       void setQuery({ indicator: id, issue: null, issueMetric: null, view: view === "schools" && (q || schoolLevel !== "all") ? "schools" : "statistics", ...(definition ? { q: null, schoolLevel: null } : {}) }, { limitUrlUpdates: throttle(0) });

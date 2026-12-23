@@ -1,21 +1,23 @@
 "use client";
 
 import { BarChart, CompositionChart } from "@/components/ui/AnalysisCharts";
+import GradePyramid from "./GradePyramid";
 import type { DataBundle } from "@/lib/data/types";
 import type { EducationIssuesFile } from "@/lib/issues/types";
 import type { MapMetricSpec } from "@/lib/mapMetrics";
 import { schoolDistribution } from "@/lib/analysis";
 import { SCHOOL_LEVEL_COLORS, SCHOOL_LEVEL_LABELS, SCHOOL_LEVEL_ORDER } from "@/lib/schoolVisuals";
-import { PROVINCE_CODE } from "@/lib/geo/regions";
+import { PROVINCE_CODE, type RegionCode } from "@/lib/geo/regions";
 import { THEME } from "@/lib/theme";
 
 export default function MetricDetailCharts({ bundle, indicator, region, metric, facts }: {
   bundle: Pick<DataBundle, "schools" | "indicators">;
   indicator: string;
-  region?: string | null;
+  region?: RegionCode | null;
   metric?: MapMetricSpec;
   facts?: EducationIssuesFile | null;
 }) {
+  if (indicator === "students_total") return <GradePyramid region={region ?? null} />;
   const schools = bundle.schools.schools.filter(school => !region || school.regionCode === region);
   if (indicator === "schools_total") {
     const main = schools.filter(school => !school.branch);

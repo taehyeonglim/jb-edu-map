@@ -81,6 +81,7 @@ import { useEmdBoundaries } from "@/components/map/useEmdBoundaries";
 import { useFontGate } from "@/components/map/useFontGate";
 import { useRegionKeyboardNav } from "@/components/map/useRegionKeyboardNav";
 import { useBundle } from "@/lib/data/DataProvider";
+import { useYear } from "@/lib/history/YearProvider";
 import { indicatorById } from "@/lib/indicators/registry";
 import {
   collisionPriorityFromRank,
@@ -207,6 +208,8 @@ export interface DeckMapProps {
   onSelect: (code: RegionCode | null) => void;
   /** The currently-highlighted school (map point click / RegionPanel row click), or null. Task 4B — owned by Dashboard (not the URL), mirrored by RegionPanel's row highlight. */
   highlightedSchoolId: string | null;
+  /** That school as of the survey on screen. It may not be among `schools`: its card stays while the years change. */
+  selectedSchool: School | null;
   /** Called with a school id to highlight it, or null to clear. DeckMap itself handles the "click the same point again -> clear" toggle before calling this. */
   onHighlightSchool: (id: string | null, origin?: "map") => void;
   onSchoolStatistics?: (code: RegionCode) => void;
@@ -217,6 +220,7 @@ export default function DeckMap({
   selectedCode,
   onSelect,
   highlightedSchoolId,
+  selectedSchool,
   onHighlightSchool,
   onSchoolStatistics,
   schools,
@@ -273,12 +277,11 @@ export default function DeckMap({
   const [settings, setSettings] = useState({ schoolId: highlightedSchoolId, open: false });
   const settingsOpen = settings.schoolId === highlightedSchoolId && settings.open;
   const setSettingsOpen = useCallback((open: boolean) => setSettings({ schoolId: highlightedSchoolId, open }), [highlightedSchoolId]);
-  const selectedSchool =
-    bundle.schools.schools.find((s) => s.id === highlightedSchoolId) ?? null;
   const containerRef = useRef<HTMLDivElement>(null);
   const hudLayout = useHudLayout(containerRef);
-  // The lights are students, so any other indicator keeps today's map for now.
-  const worldOn = scene === "city" && worldRequested() && indicatorId === "students_total" && !issueModel;
+  const { years, year } = useYear();
+  // The lights are students of the newest survey, so anything else keeps today's map for now.
+  const worldOn = scene === "city" && worldRequested() && indicatorId === "students_total" && !issueModel && year === years[years.length - 1];
   const worldRef = useRef<WorldHandle | null>(null);
   const [mapReady, setMapReady] = useState(false);
   const [worldBackend, setWorldBackend] = useState<string | null>(null);
@@ -568,9 +571,10 @@ export default function DeckMap({
     () => schoolChartMetric(indicatorId, issueModel?.metric, schoolFacts),
     [indicatorId, issueModel, schoolFacts],
   );
+  // One scale for every survey, so that pillars really shrink while the years play.
   const chartMax = useMemo(
-    () => (chartMetric ? chartMaximum(bundle.schools.schools, chartMetric) : 0),
-    [bundle.schools, chartMetric],
+    () => (!chartMetric ? 0 : issueModel ? chartMaximum(bundle.schools.schools, chartMetric) : metricModel.maximum),
+    [bundle.schools, chartMetric, issueModel, metricModel],
   );
   const columnsVisible =
     scene === "city" && schoolChart === "columns" && chartMetric !== null;
@@ -1383,7 +1387,7 @@ export default function DeckMap({
                   <>
                     <p>
                       0 → {chartValueText(chartMax, chartMetric.unit)} · {ACTIVE_PROFILE.province.shortName}
-                      전체 학교 기준
+                      {" "}{issueModel ? "전체 학교 기준" : `전체 학교의 ${years[0]}~${years[years.length - 1]}년 최댓값 기준`}
                     </p>
                     <p>높이는 값에 정비례 · 0·자료 없음은 점으로 표시</p>
                   </>

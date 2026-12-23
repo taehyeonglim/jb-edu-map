@@ -17,6 +17,7 @@ import type { DeckMapProps } from "./DeckMap";
 import MapErrorBoundary from "./MapErrorBoundary";
 import MapFallback from "./MapFallback";
 import { useBundle } from "@/lib/data/DataProvider";
+import { hasCoordinates } from "@/lib/schools/filter";
 
 const DeckMap = dynamic<DeckMapProps>(() => import("./DeckMap"), {
   ssr: false,
@@ -64,8 +65,7 @@ export default function MapShell(props: DeckMapProps) {
       bundle,
       selectedCode: props.selectedCode,
       onSelect: props.onSelect,
-      selectedSchool: (props.schools ?? bundle.schools.schools).find((school) =>
-        school.id === props.highlightedSchoolId && school.lat !== null && school.lng !== null) ?? null,
+      selectedSchool: props.selectedSchool && hasCoordinates(props.selectedSchool) ? props.selectedSchool : null,
       onSchoolClose: () => props.onHighlightSchool(null),
       onSchoolStatistics: props.onSchoolStatistics,
   };

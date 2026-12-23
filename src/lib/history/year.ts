@@ -41,11 +41,44 @@ export function schoolsForYear(schools: readonly School[], history: SchoolHistor
       ...(name || site ? { later: { ...(name ? { name: school.name } : {}), ...(site ? { moved: true as const } : {}) } } : {}),
     }];
   });
-  const closed = history.closed.filter((school) => openIn(school, index)).map((school: ClosedSchool): School => ({
-    id: school.id, name: school.name, level: school.level, branch: school.branch, regionCode: school.regionCode,
-    lat: school.lat, lng: school.lng, near: school.near, ...numbers(school), later: { closedIn: school.closedIn },
-  }));
+  const closed = history.closed.filter((school) => openIn(school, index))
+    .map((school): School => ({ ...closedPlace(school), ...numbers(school), later: { closedIn: school.closedIn } }));
   return [...open, ...closed];
+}
+
+const closedPlace = ({ id, name, level, branch, regionCode, lat, lng, near }: ClosedSchool) => ({ id, name, level, branch, regionCode, lat, lng, near });
+
+/** A known school in a survey it is not part of, so that its card can stay open while the years play. */
+export function absentSchool(schools: readonly School[], history: SchoolHistoryFile, id: string, year: number): School | null {
+  const closed = history.closed.find((school) => school.id === id);
+  const past = closed ?? history.schools[id];
+  if (!past || openIn(past, yearIndex(history, year))) return null;
+  const numbers = { students: null, classes: null, teachers: null, studentsPerClass: null, small: false };
+  if (closed) return { ...closedPlace(closed), ...numbers, status: `${closed.closedIn}년 조사부터 폐교` };
+  const opened = history.years[past.students.findIndex((value) => value !== null)];
+  return { ...schools.find((school) => school.id === id)!, ...numbers, status: `${opened}년 조사부터 있는 학교` };
+}
+
+export function historyOf(history: SchoolHistoryFile, id: string): SchoolHistory | null {
+  return history.schools[id] ?? history.closed.find((school) => school.id === id) ?? null;
+}
+
+/** What was different about a school in earlier surveys, for its card on the newest one. */
+export function changesBefore({ formerNames = [], formerSites = [] }: SchoolHistory): string[] {
+  return [
+    ...formerNames.map(({ name, until }) => `${until}년까지 ${name}`),
+    ...(formerSites.length ? [`${formerSites[formerSites.length - 1].to}년까지 다른 위치`] : []),
+  ];
+}
+
+/** What has changed about a school since the survey on screen, in short notes for its card and the CSV. */
+export function changesSince({ later, near }: Pick<School, "later" | "near">): string[] {
+  return [
+    later?.name && `지금 이름 ${later.name}`,
+    later?.moved && "그 뒤 지금 위치로 이전",
+    later?.closedIn && `${later.closedIn}년 조사부터 폐교`,
+    near && `위치 근사 · ${near} 중심`,
+  ].filter((note): note is string => !!note);
 }
 
 /** The per-school facts three indicators read, from the survey itself. Teacher placements have no yearly data. */

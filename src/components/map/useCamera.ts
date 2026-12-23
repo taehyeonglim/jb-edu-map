@@ -26,17 +26,23 @@ export type CameraViewState = OverviewViewState & {
   _nonce: number;
 };
 
-type Room = Pick<HudLayout, "size" | "insets" | "legend">;
+type Room = Pick<HudLayout, "size" | "insets" | "legend" | "peek">;
 /** What the app framed last. */
 type Shot = "overview" | "region" | "school";
 
-const roomKey = ({ insets, legend }: Room) => JSON.stringify([insets, legend]);
+const roomKey = ({ insets, legend, peek }: Room) => JSON.stringify([insets, legend, peek]);
 
-/** Puts a school in the lower part of the free area, leaving room for its card above. */
-function frameSchool(school: { longitude: number; latitude: number; zoom: number }, { size, insets, legend }: Room, pitch: number) {
-  const bottom = legend ? size.height - legend.top + 12 : insets.bottom;
+/** What the province or a 시군 may use: above the summary bar too, on a phone. */
+const frameAround = ({ size, insets, legend, peek }: Room) => ({
+  insets: peek ? { ...insets, bottom: Math.max(insets.bottom, size.height - peek.top + 12) } : insets,
+  legend,
+});
+
+/** Puts a school in the lower part of the free area, leaving room for its card above. A phone has none beside it. */
+function frameSchool(school: { longitude: number; latitude: number; zoom: number }, { size, insets, legend }: Room, pitch: number, mobile: boolean) {
+  const bottom = Math.max(insets.bottom, legend ? size.height - legend.top + 12 : 0);
   const x = insets.left + (size.width - insets.left - insets.right) / 2;
-  const y = insets.top + Math.max(80, size.height - insets.top - bottom) * 0.65;
+  const y = insets.top + Math.max(80, size.height - insets.top - bottom) * (mobile ? 0.9 : 0.65);
   return new WebMercatorViewport({ ...school, ...size, pitch, bearing: 0 })
     .panByPosition([school.longitude, school.latitude], [x, y]);
 }
@@ -93,7 +99,7 @@ export function useCamera(
             regions.features.map((f) => f.properties.labelPoint),
             layout.size,
             "road",
-            { insets: layout.insets, legend: layout.legend, pitch: scenePitch(scene, 0, mobile) },
+            { ...frameAround(layout), pitch: scenePitch(scene, 0, mobile) },
           )
         : null,
     [layout, regions, scene, mobile],
@@ -124,11 +130,11 @@ export function useCamera(
     let target: OverviewViewState | null = null;
     if (shot === "school" && located) {
       const zoom = Math.min(18, Math.max(current?.zoom ?? 0, SCHOOL_ZOOM));
-      target = { ...overview, zoom, ...frameSchool({ ...located, zoom }, layout, scenePitch(scene, zoom, mobile)) };
+      target = { ...overview, zoom, ...frameSchool({ ...located, zoom }, layout, scenePitch(scene, zoom, mobile), mobile) };
     } else if (shot === "region" && region) {
       target = {
         ...fitRegion(region.properties.bbox, layout.size, {
-          mode: "road", insets: layout.insets, legend: layout.legend, pitch: scenePitch(scene, 0, mobile),
+          mode: "road", ...frameAround(layout), pitch: scenePitch(scene, 0, mobile),
         }),
         minZoom: overview.minZoom,
       };

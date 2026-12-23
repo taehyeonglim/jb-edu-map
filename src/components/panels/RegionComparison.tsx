@@ -67,7 +67,7 @@ export default function RegionComparison({
             domain={selected.unit === "%" && selected.values.every(value => typeof value !== "number" || value >= 0) ? [0, 100] : undefined}
             note={`${selected.referenceDate} · 차이 ${selected.differenceText} (${regionName(region)} − ${regionName(compare)})`} />}
           <p className="text-xs leading-relaxed text-ink-muted">
-            각 지표의 최신 값 · 차이 = {regionName(region)} −{" "}
+            지표마다 적힌 기준일의 값 · 차이 = {regionName(region)} −{" "}
             {regionName(compare)}. 비율 차이는 %p입니다.
           </p>
           <table

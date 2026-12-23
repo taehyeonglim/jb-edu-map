@@ -5,6 +5,7 @@ import type { SchoolFilters } from "./schools/filter";
 import { SCHOOL_LEVEL_LABELS } from "./schoolVisuals";
 import type { MapMetricSpec } from "./mapMetrics";
 import { chartValueText } from "./schools/chart";
+import { changesSince } from "./history/year";
 
 type CsvCell = string | number | null;
 
@@ -126,6 +127,7 @@ export function schoolCsv(
       "선택지표표시값",
       "선택지표기준일",
       "적용조건",
+      "조사 이후 변화",
     ],
     ...schools.map((school) => {
       const missing = [
@@ -155,15 +157,15 @@ export function schoolCsv(
         missing.length ? `${missing.join("·")} 자료 없음` : "값 있음",
         school.lat,
         school.lng,
-        school.lat === null || school.lng === null ? "위치 없음" : "위치 있음",
+        school.lat === null || school.lng === null ? "위치 없음" : school.near ? "위치 근사" : "위치 있음",
         file.referenceDate.stats,
         file.source.stats.name,
         file.source.stats.url,
-        school.locationSource?.verifiedAt ?? file.referenceDate.location,
-        school.locationSource
-          ? "학교 공식 위치 안내"
-          : file.source.location.name,
-        school.locationSource?.url ?? file.source.location.url,
+        ...(school.near
+          ? ["", `${school.near} 중심`, ""]
+          : school.locationSource
+            ? [school.locationSource.verifiedAt, "학교 공식 위치 안내", school.locationSource.url]
+            : [file.referenceDate.location, file.source.location.name, file.source.location.url]),
         metric?.title ?? "",
         selectedValue,
         metric?.unit ?? "",
@@ -174,6 +176,7 @@ export function schoolCsv(
             : "",
         metric?.date ?? "",
         conditions,
+        changesSince(school).join(" · "),
       ];
     }),
   ]);

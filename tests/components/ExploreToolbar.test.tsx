@@ -34,6 +34,19 @@ it("copies the latest search and the other active URL filters", async () => {
   copy.mockRestore();
 });
 
+it("shows an earlier survey as a condition, shares it, and can drop it", async () => {
+  const user = userEvent.setup();
+  const copy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+  render(<Harness />, { wrapper: withNuqsTestingAdapter({ searchParams: "?year=2023", hasMemory: true }) });
+  await user.click(screen.getByText("링크 복사"));
+  expect(new URL(copy.mock.calls[0][0]).searchParams.get("year")).toBe("2023");
+  await user.click(screen.getByRole("button", { name: "연도 조건 해제" }));
+  await user.click(screen.getByText("링크 복사"));
+  expect(new URL(copy.mock.calls[1][0]).searchParams.has("year")).toBe(false);
+  expect(screen.queryByRole("button", { name: "연도 조건 해제" })).toBeNull();
+  copy.mockRestore();
+});
+
 it("offers a selectable link if clipboard permission is denied", async () => {
   const user = userEvent.setup();
   const copy = vi

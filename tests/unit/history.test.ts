@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { loadBundle } from "@/lib/data/load";
 import type { DataBundle } from "@/lib/data/types";
 import type { SchoolHistoryFile } from "@/lib/history/types";
-import { bundleForYear, factsForYear, schoolsForYear } from "@/lib/history/year";
+import { absentSchool, bundleForYear, changesSince, factsForYear, schoolsForYear } from "@/lib/history/year";
 import type { EducationIssuesFile } from "@/lib/issues/types";
 import type { School } from "@/lib/schools/types";
 
@@ -44,6 +44,35 @@ describe("schoolsForYear", () => {
     expect([before.lat, before.lng]).not.toEqual([now.lat, now.lng]);
     const after = named(schoolsForYear(bundle.schools.schools, history, 2024), "전라중학교")!;
     expect([after.lat, after.lng, after.near, after.later]).toEqual([now.lat, now.lng, undefined, undefined]);
+  });
+});
+
+describe("absentSchool", () => {
+  const absent = (id: string, year: number) => absentSchool(bundle.schools.schools, history, id, year);
+
+  it("keeps a school's place and name, without numbers, in a year it was not open", () => {
+    const closed = history.closed.find((school) => school.name === "금암초등학교")!;
+    expect(absent(closed.id, 2025)).toMatchObject({ id: closed.id, name: "금암초등학교", lat: closed.lat, students: null, classes: null, teachers: null, status: "2025년 조사부터 폐교" });
+    expect(absent(closed.id, 2026)!.status).toBe("2025년 조사부터 폐교");
+    const opened = bundle.schools.schools.find((school) => school.name === "덕유샘학교")!;
+    expect(absent(opened.id, 2024)).toMatchObject({ name: "덕유샘학교", lat: opened.lat, students: null, small: false, status: "2026년 조사부터 있는 학교" });
+  });
+
+  it("has nothing for a school that was open, or that nobody knows", () => {
+    expect(absent("B000005957", 2022)).toBeNull();
+    expect(absent("closed:nowhere", 2022)).toBeNull();
+  });
+});
+
+describe("changesSince", () => {
+  const changes = (name: string, year: number) => changesSince(named(schoolsForYear(bundle.schools.schools, history, year), name)!);
+
+  it("says in words what has changed about a school since", () => {
+    expect(changes("영선고등학교", 2024)).toEqual(["지금 이름 전북인공지능고등학교"]);
+    expect(changes("전라중학교", 2022)).toEqual(["그 뒤 지금 위치로 이전", "위치 근사 · 덕진동 중심"]);
+    expect(changes("금암초등학교", 2024)).toEqual(["2025년 조사부터 폐교", "위치 근사 · 서수면 중심"]);
+    expect(changes("상서초등학교", 2024)).toEqual(["2026년 조사부터 폐교"]);
+    expect(changes("전주초등학교", 2024)).toEqual([]);
   });
 });
 

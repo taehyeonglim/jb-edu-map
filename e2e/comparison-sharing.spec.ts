@@ -85,7 +85,7 @@ test("search links restore filters, export the full result, and reset after chan
   const rows = parseCsv(await readFile(await (await download).path(), "utf8"));
   expect(rows).toHaveLength(2);
   expect(rows[1][2]).toBe("전주초등학교");
-  expect(rows[1].at(-1)).toContain("학교급=elem");
+  expect(rows[1][rows[0].indexOf("적용조건")]).toContain("학교급=elem");
   await page.getByRole("tab", { name: "교육문제", exact: true }).click();
   await page
     .getByRole("button", {

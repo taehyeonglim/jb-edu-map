@@ -7,6 +7,7 @@ import type { School } from "@/lib/schools/types";
 import { chartValueText } from "@/lib/schools/chart";
 import { regionName, type RegionCode } from "@/lib/geo/regions";
 import { SCHOOL_LEVEL_LABELS } from "@/lib/schoolVisuals";
+import SchoolYears from "@/components/panels/SchoolYears";
 import { placeSchoolHud, type HudRect } from "./useHudLayout";
 
 export default function SchoolHud({
@@ -25,14 +26,17 @@ export default function SchoolHud({
   obstacles?: HudRect[];
 }) {
   const cardRef = useRef<HTMLElement>(null);
-  const [height, setHeight] = useState(228);
+  const contentRef = useRef<HTMLDivElement>(null);
+  const [height, setHeight] = useState(312);
+  // The content, not the card: a card already at its height limit never resizes when more arrives in it.
   useLayoutEffect(() => {
     const card = cardRef.current;
-    if (!card) return;
+    const content = contentRef.current;
+    if (!card || !content) return;
     const measure = () => setHeight(card.scrollHeight + 2);
     measure();
     const observer = new ResizeObserver(measure);
-    observer.observe(card);
+    observer.observe(content);
     return () => observer.disconnect();
   }, [school.id]);
 
@@ -58,6 +62,7 @@ export default function SchoolHud({
         className="cyber-frame cyber-hud pointer-events-auto absolute overflow-y-auto p-3 text-ink"
         style={{ left: position.left, top: position.top, width: position.width, maxHeight: position.height }}
       >
+        <div ref={contentRef}>
         <div className="flex items-start justify-between gap-2 border-b border-accent/25 pb-2">
           <div className="min-w-0">
             <p className="text-[10px] font-semibold tracking-[0.12em] text-accent">학교 현황 / {SCHOOL_LEVEL_LABELS[school.level]}</p>
@@ -84,6 +89,7 @@ export default function SchoolHud({
             <strong className="shrink-0 tabular-nums text-accent">{chartValueText(metricValue, metric.unit)}</strong>
           </div>
         )}
+        <SchoolYears school={school} />
         {(school.small || school.branch) && <p className="mt-2 text-[11px] text-warning-text">{[school.small && "소규모학교", school.branch && "분교장"].filter(Boolean).join(" · ")}</p>}
         {school.locationSource && (
           <div className="mt-2 text-[11px] leading-relaxed text-ink-muted">
@@ -93,6 +99,7 @@ export default function SchoolHud({
           </div>
         )}
         {onStatistics && <button type="button" onClick={() => onStatistics(school.regionCode as RegionCode)} className="mt-2 block min-h-9 text-xs font-semibold text-accent underline underline-offset-2">해당 시군 통계 보기</button>}
+        </div>
       </section>
     </div>
   );
