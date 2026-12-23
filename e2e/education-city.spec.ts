@@ -85,6 +85,7 @@ test("special education keeps its scope across panels and uses distinct school s
   await page.getByRole("tab", { name: "학교 탐색", exact: true }).click();
   await expect(page.getByTestId("metric-legend")).toContainText("559학급");
   await page.reload();
+  await ready(page);
   await expect(page.getByTestId("metric-legend")).toContainText("559학급");
   await page.getByRole("button", { name: "학생 분포", exact: true }).click();
   await expect(page).not.toHaveURL(/issue=/);

@@ -13,10 +13,12 @@ test("every metric opens its analysis and a repeated selection reopens a closed 
     const panel = page.getByRole("tabpanel", { name: "시군 통계", exact: true });
     if (await panel.isVisible()) await panel.evaluate(element => { element.scrollTop = element.scrollHeight; });
     await rail.getByText(GROUP_LABELS[metric.group], { exact: true }).click();
-    await rail.getByRole("button", { name: metric.label, exact: true }).click();
+    // The one that compares two surveys carries their years.
+    const label = metric.id === "students_change_5y" ? /학생수 \d{4}→\d{4} 증감률/ : metric.label;
+    await rail.getByRole("button", { name: label, exact: true }).click();
     await expect(page.getByRole("tabpanel", { name: "시군 통계", exact: true })).toBeVisible();
     const summary = page.getByRole("region", { name: "선택 지표 요약" });
-    await expect(summary).toContainText(metric.id === "students_change_5y" ? /학생수 \d{4}→\d{4} 증감률/ : metric.label);
+    await expect(summary).toContainText(label);
     await expect(summary).toBeInViewport();
     await expect(page.getByRole("region", { name: /· 시군 비교$/ }).getByRole("button")).toHaveCount(14);
   }

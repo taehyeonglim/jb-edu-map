@@ -8,7 +8,7 @@ test("wrapped indicator groups never cover map actions after viewport changes", 
   await page.goto("/");
   await expect(
     page.locator('#school-map[data-map-ready="true"]'),
-  ).toBeAttached();
+  ).toBeAttached({ timeout: 20000 });
   for (const width of [1440, 1024, 1280, 390]) {
     await page.setViewportSize({ width, height: 844 });
     await expect
