@@ -40,6 +40,8 @@
  *     the published series in every year, agree with the latest-year files,
  *     and place every former site and closed school inside its 시군 — see
  *     lib/check-history.ts.
+ *  9. public/world/world.json covers the same 14 시군 as regions.geojson and
+ *     puts every name inside its own area — see checkWorld in lib/world.ts.
  * Exits 1 and prints a table of every mismatch if any check fails.
  */
 import { assertIssueData } from "../../src/lib/issues/validate";
@@ -54,6 +56,8 @@ import type { ClosedSchoolsFile } from "../../src/lib/closedSchools/types";
 import type { RegionFeature } from "../../src/lib/geo/geo";
 import { pointInPolygon } from "./lib/point-in-polygon";
 import { checkHistory, type HistoryFiles } from "./lib/check-history";
+import { checkWorld } from "./lib/world";
+import type { WorldAssets } from "../../src/components/world/assets";
 import type { School } from "./lib/schools";
 import type { SchoolsMatchReport } from "./lib/schools";
 import {
@@ -417,6 +421,12 @@ function main(): void {
   const absent = Object.entries(historyFiles).filter(([, file]) => !file).map(([name]) => name);
   if (absent.length > 0) fail("8:history", `cannot check earlier years without ${absent.join(", ")} — run: npm run data:history`);
   else for (const problem of checkHistory(historyFiles as HistoryFiles)) fail("8:history", problem);
+
+  // (9) the ground of the city scene.
+  const worldDir = path.resolve(PUBLIC_DATA_DIR, "../world");
+  const world = loadJSON<WorldAssets>(path.join(worldDir, "world.json")), borders = loadJSON<RegionsFeatureCollection>(REGIONS_GEOJSON_PATH);
+  if (!world || !borders || !["relief.webp", "edges.jpg"].every((file) => existsSync(path.join(worldDir, file)))) fail("9:world", "public/world is incomplete — run: npm run data:world");
+  else for (const problem of checkWorld(world, borders)) fail("9:world", problem);
 
   const matchReport = loadJSON<SchoolsMatchReport>(MATCH_REPORT_PATH);
   if (matchReport) {

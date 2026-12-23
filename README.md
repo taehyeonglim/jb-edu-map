@@ -96,6 +96,7 @@ GitHub Actions는 push·PR마다 문서·데이터·타입·lint·단위 테스�
 - **전북특별자치도교육청 폐교재산 현황**: 수록된 폐교재산과 활용 상태. 모든 폐교의 역사 전체를 뜻하지 않습니다.
 - **[vuski/admdongkor](https://github.com/vuski/admdongkor)**: 통계청 SGIS 기반 경계, CC BY 4.0. 이 프로젝트는 경계를 단순화·가공하여 시군·인접 지역·읍면동 GeoJSON으로 배포하고 앱에도 출처를 표시합니다.
 - **VWorld 오픈API**: 배경지도와 근접 건물. 지도에 출처를 표시합니다.
+- **[Terrain Tiles](https://registry.opendata.aws/terrain-tiles)**: 입체 지형의 음영에만 쓰는 고도 자료(2026-12-23 내려받음, 경사와 높이를 가공). 기둥은 산 높이와 관계없이 같은 바닥에서 시작합니다. 원자료 표기: Mapzen. United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey. Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration.
 - **교육문제 자료**: 행정안전부 지정 현황, 전북교육청 공식 기관·사업 명단, 지역아동센터 자료 등. [교육 자원 안내](docs/ISSUE_RESOURCES.md)에 범위와 기준일을 기록합니다.
 
 공식 인구감소지역 지정은 미래 소멸 예측이 아닙니다. 소규모학교 기준은 앱의 탐색 기준이며 통폐합 예정·정책 효과·서비스 충분성을 수치만으로 판정하지 않습니다. 결측값과 0을 구분하고 정책 문서 발행일, 통계 기준일, 공식 자료 확인일을 구별합니다.

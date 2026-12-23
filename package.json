@@ -20,6 +20,7 @@
     "data:kess": "tsx scripts/pipeline/fetch-kess.ts && tsx scripts/pipeline/parse-kess.ts",
     "data:schools": "tsx scripts/pipeline/build-schools.ts",
     "data:history": "tsx scripts/pipeline/build-history.ts",
+    "data:world": "tsx scripts/pipeline/build-world.ts",
     "data:indicators": "tsx scripts/pipeline/build-indicators.ts",
     "data:charset": "tsx scripts/pipeline/build-charset.ts",
     "data:validate": "tsx scripts/pipeline/validate.ts",
