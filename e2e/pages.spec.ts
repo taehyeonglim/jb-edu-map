@@ -75,6 +75,18 @@ test("폐교한 학교도 찾을 수 있고, 없는 학교는 지도로 안내�
   }
 });
 
+// A page that the browser has to build by itself can stay empty for a minute, waiting for its styles.
+test.describe("스크립트가 돌기 전에도", () => {
+  test.use({ javaScriptEnabled: false });
+
+  for (const path of ["/school/nowhere", "/school/B999999999", "/region/99999", "/nowhere"]) {
+    test(`${path}에는 지도로 가는 안내가 들어 있다`, async ({ page }) => {
+      expect((await page.goto(path))!.status()).toBe(404);
+      await expect(page.getByRole("link", { name: "지도에서 찾기" })).toHaveAttribute("href", "/");
+    });
+  }
+});
+
 test("검색 엔진은 모든 페이지의 목록을 받는다", async ({ request }) => {
   const sitemap = await (await request.get("/sitemap.xml")).text();
   expect(sitemap.match(/<loc>/g)).toHaveLength(1 + 14 + 781);

@@ -15,12 +15,13 @@ import { sheetMetadata } from "@/lib/sheet/metadata";
 import { regionPath } from "@/lib/sheet/paths";
 import { pictureSpot } from "@/lib/sheet/picture";
 import { longDate } from "@/lib/sheet/wording";
-import { schoolSheet } from "@/lib/sheet/school";
+import { schoolSheet, schoolSlugs } from "@/lib/sheet/school";
 
 type Props = { params: Promise<{ id: string }> };
 
-/** Some 780 schools: each page is made when somebody first asks for it, then kept. */
-export const generateStaticParams = () => [];
+export const generateStaticParams = () => schoolSlugs().map((id) => ({ id }));
+/** Any other address gets the finished page of not-found.tsx. A notFound() in here would send an empty one, for the browser to build. */
+export const dynamicParams = false;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const sheet = schoolSheet((await params).id);

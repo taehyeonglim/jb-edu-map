@@ -22,6 +22,8 @@ import { longDate, signed } from "@/lib/sheet/wording";
 type Props = { params: Promise<{ code: string }> };
 
 export const generateStaticParams = () => REGION_CODES.map((code) => ({ code }));
+/** Any other address gets the finished page of not-found.tsx. */
+export const dynamicParams = false;
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const sheet = regionSheet((await params).code);
