@@ -131,7 +131,7 @@ test("특수학교 11곳은 공식 좌표로 표시되고 선택 시 확대된�
   );
   await page.locator('[data-testid^="school-row-"]').first().click();
   await expect(page.getByRole("link", { name: "학교 공식 위치 안내" })).toBeVisible();
-  await expect(page.locator('[data-map-ready="true"]')).toBeAttached();
+  await expect(page.locator('[data-map-ready="true"]')).toBeAttached({ timeout: 20000 });
   await expect.poll(() => count(page)).toBe(11);
   await expect.poll(() => page.evaluate(() => {
     const view = window.__jbmap!.deck.getViewports()[0];

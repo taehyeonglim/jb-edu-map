@@ -20,6 +20,11 @@ async function ask(page: Page, question: string) {
   await box(page).press("Enter");
 }
 const newest = (page: Page) => panel(page).locator("article");
+/** The page itself notes that it has looked like this: a state that lasts a second or two may be gone before a look from outside. */
+const noteWhen = (page: Page, look: () => boolean) => page.evaluate(`new MutationObserver(() => {
+  if ((${look})()) document.documentElement.dataset.noted = "true";
+}).observe(document.body, { subtree: true, childList: true, characterData: true })`);
+const noted = (page: Page) => expect(page.locator("html")).toHaveAttribute("data-noted", "true");
 /** The borders of a 시군 on the screen. */
 const bordersOf = (page: Page, code: string) => page.evaluate(async (wanted) => {
   const { features } = (await (await fetch("/data/regions.geojson")).json()) as { features: { properties: { code: string; bbox: number[] } }[] };
@@ -35,10 +40,11 @@ const FALL = "학생이 가장 많이 줄어든 시군은 어디인가요?";
 
 test("찾은 표를 먼저 보여 주고, 지도가 답의 시군으로 가며, 숫자를 누르면 표의 칸으로 간다", async ({ page }) => {
   await open(page);
-  await ask(page, FALL);
   // Claude is still writing, but what it has found is already there.
+  await noteWhen(page, () => !!document.querySelector(".cyber-ask table") && [...document.querySelectorAll(".cyber-ask button")].some(({ textContent }) => textContent === "멈추기"));
+  await ask(page, FALL);
   await expect(panel(page).getByRole("table", { name: "시군별 학생수, 2022년과 2026년" })).toBeVisible();
-  await expect(panel(page).getByRole("button", { name: "멈추기" })).toBeVisible();
+  await noted(page);
   await expect(newest(page)).toContainText("가장 많이 줄어든 시군은 전주시입니다");
 
   await expect.poll(() => regionInAddress(page)).toBe("52110");
@@ -56,8 +62,9 @@ test("찾은 표를 먼저 보여 주고, 지도가 답의 시군으로 가며, 
 
 test("자료에 없는 숫자가 든 답은 다시 써도 보여 주지 않는다", async ({ page }) => {
   await open(page);
+  await noteWhen(page, () => !!document.querySelector(".cyber-ask article")?.textContent?.includes("자료에 없는 숫자가 있어 답을 다시 쓰는 중"));
   await ask(page, "2030년에는 학생이 몇 명인가요?");
-  await expect(newest(page)).toContainText("자료에 없는 숫자가 있어 답을 다시 쓰는 중");
+  await noted(page);
   await expect(newest(page)).toContainText("답을 보여드리지 않습니다");
   await expect(panel(page)).not.toContainText(/140,000|139,000/);
   await expect(panel(page).getByRole("button", { name: "다시 묻기" })).toBeVisible();

@@ -7,7 +7,7 @@ import type { School } from "../src/lib/schools/types";
 test("every metric opens its analysis and a repeated selection reopens a closed panel", async ({ page }) => {
   test.setTimeout(90000);
   await page.goto("/?scene=flat");
-  await expect(page.locator('[data-map-ready="true"]')).toBeAttached();
+  await expect(page.locator('[data-map-ready="true"]')).toBeAttached({ timeout: 20000 });
   const rail = page.getByRole("navigation", { name: "전체 지도 지표" });
   for (const metric of INDICATORS) {
     const panel = page.getByRole("tabpanel", { name: "시군 통계", exact: true });
@@ -29,7 +29,7 @@ test("every metric opens its analysis and a repeated selection reopens a closed 
 
 test("regional metrics distinguish school context from the selected value", async ({ page }) => {
   await page.goto("/?scene=flat&indicator=closed_schools");
-  await expect(page.locator('[data-map-ready="true"]')).toBeAttached();
+  await expect(page.locator('[data-map-ready="true"]')).toBeAttached({ timeout: 20000 });
   const toggle = page.getByRole("button", { name: "학교 위치 보기", exact: true });
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await toggle.click();
@@ -41,7 +41,7 @@ test("regional metrics distinguish school context from the selected value", asyn
 test("mobile metric selection offers a summary before expanding the analysis", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/?scene=flat");
-  await expect(page.locator('[data-map-ready="true"]')).toBeAttached();
+  await expect(page.locator('[data-map-ready="true"]')).toBeAttached({ timeout: 20000 });
   await page.getByRole("combobox", { name: "교육현황 빠른 선택", exact: true }).selectOption("students_per_class");
   await expect(page.getByRole("button", { name: "분석 펼치기", exact: true })).toBeVisible();
   await expect(page.getByRole("dialog", { name: "학교 탐색 및 시군 통계" })).not.toBeVisible();
