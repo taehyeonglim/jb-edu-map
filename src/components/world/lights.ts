@@ -1,7 +1,7 @@
 // One light per person, standing on the school. The table of places decides which are lit; the shader moves the rest.
 import * as THREE from "three/webgpu";
-import { clamp, dot, exp, float, fract, hash, max, min, mix, positionGeometry, pow, select, smoothstep, varying, vec2, vec3, vec4 } from "three/tsl";
-import { ROW, type Places } from "./places";
+import { clamp, dot, exp, float, fract, hash, int, max, min, mix, positionGeometry, pow, select, smoothstep, varying, vec2, vec3, vec4, vertexIndex } from "three/tsl";
+import { CORNERS, ROW, toCorners, type Places } from "./places";
 import { additive, attr, nudge, put, quad, toClip, type Float, type Stage, type Vec4 } from "./stage";
 
 /** Pixels of the picture that holds the light cast on the land. */
@@ -17,13 +17,16 @@ export function buildLights(stage: Stage, glow: THREE.Scene, places: Places, com
     return { spot, tone: tone.div(max(max(tone.r, tone.g), max(tone.b, 0.001))), brightness: mix(pillar.z, pillar.w, u.ease) };
   };
 
-  // ---- the light itself: a triangle around a soft dot, one third fewer corners than a square
-  const sparks = new THREE.InstancedBufferGeometry();
-  sparks.setAttribute("position", new THREE.BufferAttribute(new Float32Array([0, 2, 0, -1.7321, -1, 0, 1.7321, -1, 0]), 3));
-  let who = new THREE.InstancedBufferAttribute(places.lights, 2);
+  // ---- the light itself: a triangle around a soft dot, one third fewer corners than a square.
+  // All of them are one long list of corners: an instance per light would cost a CPU, which draws in the tests, eighteen times as much.
+  const sparks = new THREE.BufferGeometry();
+  const cornersOf = (lights: Float32Array) => new THREE.BufferAttribute(new Float32Array(lights.length * CORNERS), 2);
+  let listed = places.lights, copied = 0, who = cornersOf(listed);
   sparks.setAttribute("who", who);
-  sparks.instanceCount = 0;
+  sparks.setDrawRange(0, 0);
   {
+    const nth = int(vertexIndex).mod(CORNERS).toVar(), top = nth.equal(0);
+    const corner = vec2(select(top, 0, select(nth.equal(1), -1.7321, 1.7321)), select(top, 2, -1)).toVar();
     const light = attr("who", "vec2"), order = light.y, { spot, tone, brightness } = placeOf(light.x);
     // Chance belongs to the light, not to the moment: it must not flicker when the year changes.
     const seed = light.x.mul(4096).add(order).toVar();
@@ -38,8 +41,8 @@ export function buildLights(stage: Stage, glow: THREE.Scene, places: Places, com
     const rare = pow(fract(chance.mul(97.13)), 14);
     const size = float(compact ? 0.95 : 1.05).add(rare.mul(1.6)).mul(u.grain);
     const material = additive(new THREE.NodeMaterial());
-    material.vertexNode = select(seen.greaterThan(0), nudge(clip, positionGeometry.xy.mul(size), u.size), vec4(2, 2, 2, 1));
-    const v = varying(vec4(positionGeometry.xy, fract(chance.mul(13.7)), rare)), color = varying(tone), power = varying(seen.mul(brightness).mul(u.gain));
+    material.vertexNode = select(seen.greaterThan(0), nudge(clip, corner.mul(size), u.size), vec4(2, 2, 2, 1));
+    const v = varying(vec4(corner, fract(chance.mul(13.7)), rare)), color = varying(tone), power = varying(seen.mul(brightness).mul(u.gain));
     const own = mix(pow(color, vec3(1.35)), pow(color, vec3(0.85)), v.z).mul(v.z.mul(0.5).add(0.3)), spark = pow(color, vec3(0.4)).mul(v.w).mul(2.6);
     material.fragmentNode = vec4(own.add(spark).mul(exp(dot(v.xy, v.xy).mul(-3.2))).mul(0.42).mul(power), 1);
     put(glow, sparks, material, 4);
@@ -91,9 +94,18 @@ export function buildLights(stage: Stage, glow: THREE.Scene, places: Places, com
     },
     /** Takes over a changed table and list of lights. */
     refresh() {
-      if (who.array !== places.lights) { who = new THREE.InstancedBufferAttribute(places.lights, 2); sparks.setAttribute("who", who); }
-      else if (sparks.instanceCount !== places.used) who.needsUpdate = true;
-      sparks.instanceCount = places.used;
+      if (listed !== places.lights) {
+        listed = places.lights;
+        copied = 0;
+        who = cornersOf(listed);
+        sparks.setAttribute("who", who);
+      }
+      if (copied < places.used) {
+        toCorners(listed, copied, places.used, who.array as Float32Array);
+        who.needsUpdate = true;
+        copied = places.used;
+      }
+      sparks.setDrawRange(0, copied * CORNERS);
       for (const geometry of [beams, pools]) {
         if (geometry.getAttribute("place").count < places.count)
           geometry.setAttribute("place", new THREE.InstancedBufferAttribute(Float32Array.from({ length: places.columns }, (_, i) => i), 1));

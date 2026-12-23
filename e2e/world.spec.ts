@@ -49,6 +49,26 @@ test("학생 한 명마다 빛 하나가 켜지고, 연도와 지표를 바꾸�
   expect(errors).toEqual([]);
 });
 
+test("빛이 아무리 많아도 하나씩 따로 그리지 않는다", async ({ page }) => {
+  // For a CPU an instance costs the same with three corners as with a hundred: with one per light, a frame took more than two seconds.
+  await page.addInitScript(() => {
+    for (const name of ["drawArraysInstanced", "drawElementsInstanced"] as const) {
+      const own = WebGL2RenderingContext.prototype[name] as (...args: number[]) => void;
+      WebGL2RenderingContext.prototype[name] = function (this: WebGL2RenderingContext, ...args: number[]) {
+        const seen = document.documentElement.dataset;
+        seen.instances = String(Math.max(Number(seen.instances ?? 0), args.at(-1)!));
+        own.apply(this, args);
+      };
+    }
+  });
+  await page.setViewportSize({ width: 800, height: 600 });
+  await openWorld(page);
+  await expect(lights(page)).toHaveAttribute("data-lights", "165958");
+  const most = Number(await page.locator("html").getAttribute("data-instances"));
+  expect(most).toBeGreaterThan(0);
+  expect(most).toBeLessThan(10_000);
+});
+
 test("빛이 켜져도 지도는 처음 자리에 있다", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   const camera = () => page.evaluate(() => {

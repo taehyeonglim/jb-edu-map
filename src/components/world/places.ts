@@ -116,6 +116,17 @@ export class Places {
   }
 }
 
+/** Corners of the triangle that draws one light. */
+export const CORNERS = 3;
+
+/** Copies lights `from` up to `to` into the list of corners, where every corner names its light: (place, order) three times over. */
+export function toCorners(lights: Float32Array, from: number, to: number, corners: Float32Array) {
+  for (let light = from; light < to; light++) {
+    const place = lights[light * 2], order = lights[light * 2 + 1];
+    for (let i = light * CORNERS * 2, end = i + CORNERS * 2; i < end; i += 2) { corners[i] = place; corners[i + 1] = order; }
+  }
+}
+
 function grown(values: Float32Array, length: number): Float32Array {
   const larger = new Float32Array(length);
   larger.set(values);

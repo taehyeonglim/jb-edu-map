@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { WorldMark, WorldMarks } from "@/components/world/marks";
-import { FAINT, linear, Places, ROW } from "@/components/world/places";
+import { FAINT, linear, Places, ROW, toCorners } from "@/components/world/places";
 
 const AMBER: [number, number, number, number] = [255, 178, 84, 255], MINT: [number, number, number, number] = [114, 229, 189, 255];
 const mark = (id: string, value: number, change: Partial<WorldMark> = {}): WorldMark => ({ key: `${id}@127,35.8`, lng: 127, lat: 35.8, value, color: AMBER, faint: false, chosen: false, ...change });
@@ -110,5 +110,13 @@ describe("Places", () => {
     expect(places.columns).toBeGreaterThanOrEqual(5);
     expect(lit(places)).toEqual([7, 7, 7, 7, 7]);
     expect(places.read(0, ROW.place).slice(2)).toEqual([3, 7]);
+  });
+});
+
+describe("toCorners", () => {
+  it("tells all three corners of a light which light they belong to, and leaves the other lights alone", () => {
+    const corners = new Float32Array(4 * 3 * 2).fill(-1), untouched = Array<number>(6).fill(-1);
+    toCorners(Float32Array.of(5, 0, 5, 1, 7, 0, 9, 9), 1, 3, corners);
+    expect([...corners]).toEqual([...untouched, 5, 1, 5, 1, 5, 1, 7, 0, 7, 0, 7, 0, ...untouched]);
   });
 });
