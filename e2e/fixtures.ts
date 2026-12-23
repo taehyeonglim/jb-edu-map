@@ -10,6 +10,10 @@ const PNG_1X1_BASE64 =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=";
 const PNG_1X1 = Buffer.from(PNG_1X1_BASE64, "base64");
 
+// `world` in an address, which only test builds read: `world=0` is the raised map without the lights, as in a
+// browser without a graphics chip. A test that looks at the columns, the density or the dots of that map has to say
+// so, since Firefox and WebKit do use the graphics chip here. `world=gl` switches the lights on everywhere.
+
 /** Stub road tiles so browser tests do not depend on VWorld availability or keys. */
 export const test = base.extend<object>({
   page: async ({ page }, use) => {

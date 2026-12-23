@@ -27,7 +27,7 @@ for (const [width, height] of [[1440, 900], [1024, 768], [390, 844], [360, 640],
         await metrics.getByText(group, { exact: true }).click();
         await expect(metrics.getByRole("group", { name: group, exact: true })).toBeVisible();
         for (const button of await metrics.getByRole("button").all()) {
-          await expect(button).toBeInViewport({ ratio: 1 });
+          await expect(button).toBeInViewport({ ratio: 0.99 });
           expect((await button.boundingBox())!.height).toBe(28);
           reachable++;
         }

@@ -26,7 +26,7 @@ test("과거 지도 설정을 무시하고 입체 지도를 표시하며 지형�
   page.on("request", (request) => {
     if (request.url().includes("/api/terrain/")) terrainRequests++;
   });
-  await page.goto("/");
+  await page.goto("/?world=0");
   await openPanel(page);
   await openMapSettings(page);
   for (let visit = 0; visit < 2; visit++) {

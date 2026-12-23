@@ -20,7 +20,7 @@ const pillars = (page: Page) =>
 const pillarOf = async (page: Page, name: string) => (await pillars(page)).find((school) => school.name === name);
 
 test("연도를 고르면 지도와 전북 현황이 함께 그 해로 바뀌고 주소에 남는다", async ({ page }) => {
-  await page.goto("/?schoolChart=columns");
+  await page.goto("/?schoolChart=columns&world=0");
   await ready(page);
   await expect(stop(page, 2026)).toBeChecked();
   const now = (await pillarOf(page, HWAJEONG))!;
@@ -65,7 +65,7 @@ test("재생 중에 연도를 직접 고르면 그 해에서 멈춘다", async (
 });
 
 test("폐교된 학교는 있던 해의 지도에만 있고, 고르면 그 뒤를 알려준다", async ({ page }) => {
-  await page.goto("/?schoolChart=columns&year=2023&school=closed:geumam-gunsan");
+  await page.goto("/?schoolChart=columns&year=2023&school=closed:geumam-gunsan&world=0");
   await ready(page);
   const card = page.getByTestId("school-hud");
   await expect(card.getByRole("heading", { name: "금암초등학교" })).toBeVisible();
@@ -85,7 +85,7 @@ test("해마다 조사하지 않는 지표에서는 연도를 바꿀 수 없다�
 });
 
 test("추이 그래프에서 연도를 눌러도 지도가 그 해로 바뀐다", async ({ page }) => {
-  await page.goto("/?view=statistics&schoolChart=columns");
+  await page.goto("/?view=statistics&schoolChart=columns&world=0");
   await openPanel(page);
   await page.getByRole("region", { name: "전북 전체 학생수 시계열 추이" }).getByRole("button", { name: /2022/ }).click();
   await expect(stop(page, 2022)).toBeChecked();

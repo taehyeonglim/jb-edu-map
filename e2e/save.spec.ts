@@ -5,7 +5,8 @@ import { expect, test } from "./fixtures";
 const ready = (page: Page) => expect(page.locator('[data-labels-ready="true"]')).toBeAttached({ timeout: 20000 });
 const dialog = (page: Page) => page.getByRole("dialog", { name: "지도 저장" });
 const open = async (page: Page) => {
-  await page.getByRole("button", { name: "지도 저장", exact: true }).click();
+  // With the keyboard: Safari does not focus a button that is clicked, so there would be nothing to go back to.
+  await page.getByRole("button", { name: "지도 저장", exact: true }).press("Enter");
   await expect(dialog(page).getByRole("img")).toBeVisible({ timeout: 25000 });
 };
 /** Magenta. Under the wash of the night map it is still a violet that nothing else has. */
@@ -53,7 +54,8 @@ test("저장한 그림에는 보이는 지도와 출처가 남고, 배경지도�
   expect(saved.colours).toBeGreaterThan(30);
 
   const [file] = await Promise.all([page.waitForEvent("download"), dialog(page).getByRole("button", { name: "이미지 저장" }).click()]);
-  expect(file.suggestedFilename()).toBe("전북교육지도_학생수_전주시_2026.png");
+  // WebKit on a Mac hands over the name with its syllables taken apart.
+  expect(file.suggestedFilename().normalize("NFC")).toBe("전북교육지도_학생수_전주시_2026.png");
   await expect(dialog(page).getByRole("status")).toHaveText("이미지를 저장했습니다.");
 
   await page.keyboard.press("Escape");
@@ -93,6 +95,7 @@ test("연도 영상은 2022년부터 2026년까지 담고, 끝나면 보던 연�
 
   const { size, length, changed } = await film.evaluate(async (video: HTMLVideoElement) => {
     video.pause();
+    video.loop = false; // or WebKit goes back to the start when it is sent past the end
     /** The big year on the frame at a moment. */
     const yearAt = async (time: number) => {
       const there = new Promise((resolve) => video.addEventListener("seeked", resolve, { once: true }));

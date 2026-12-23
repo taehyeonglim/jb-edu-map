@@ -20,7 +20,7 @@ test("default city emphasizes the student distribution and opens tools on demand
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/");
+  await page.goto("/?world=0");
   await ready(page);
   await expect(page.getByRole("complementary")).not.toBeVisible();
   await expect(page.getByTestId("metric-legend")).toContainText("165,958명");
@@ -44,7 +44,7 @@ test("default city emphasizes the student distribution and opens tools on demand
 test("school selection switches density to values, keeping the statewide scale", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/?world=0");
   await openPanel(page);
   await page
     .getByRole("searchbox", { name: "학교명 검색" })
@@ -134,7 +134,7 @@ test("a GPU without float blending uses readable school values instead of clippe
       return name === "EXT_float_blend" ? null : original.call(this, name);
     };
   });
-  await page.goto("/");
+  await page.goto("/?world=0");
   await ready(page);
   await expect(page.getByTestId("metric-legend")).toContainText(
     "이 기기에서는 학교별 수치로 표시합니다",

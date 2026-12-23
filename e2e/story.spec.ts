@@ -23,6 +23,8 @@ const placeOf = (page: Page, code: string) => page.evaluate(async (wanted) => {
 const controls = (page: Page) => [page.getByRole("banner"), page.locator(".cyber-legend"), page.getByRole("button", { name: "학교·통계", exact: true }), page.getByRole("group", { name: "조사 연도" })];
 
 test("이야기는 화면을 비우고 스스로 다음 장면으로 가며, 뒤로 가기 한 번이면 보던 지도로 돌아온다", async ({ page }) => {
+  // It does not go on by itself for those who want less motion, like the other browsers' configuration.
+  await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/?indicator=teachers_total&region=52130&scene=city");
   await ready(page);
   const before = page.url();

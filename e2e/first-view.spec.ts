@@ -18,7 +18,7 @@ const SCREENS = [
 for (const { width, height, share } of SCREENS) {
   test(`첫 화면 ${width}×${height}: 전북 전체가 보이고 "전체보기"와 같은 자리다`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    await page.goto("/");
+    await page.goto("/?world=0");
     await expect(page.locator('[data-labels-ready="true"]')).toBeAttached({ timeout: 20000 });
 
     const camera = () =>
@@ -122,7 +122,7 @@ test("첫 프레임이 늦는 기기에서도 히트맵이 지도 위에 보인�
       return wait();
     };
   });
-  await page.goto("/");
+  await page.goto("/?world=0");
   await expect(page.locator('[data-labels-ready="true"]')).toBeAttached({ timeout: 20000 });
   const glowingShare = await page.evaluate(() => {
     const map = document.querySelector<HTMLCanvasElement>("#deckgl-overlay")!;

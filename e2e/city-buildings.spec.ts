@@ -22,7 +22,7 @@ test("city tiles are gated, reused, non-pickable and recover from failures", asy
       geometry:{type:"Polygon",coordinates:[[[127.147,35.823],[127.148,35.823],[127.148,35.824],[127.147,35.824],[127.147,35.823]]]},
     }],metadata:{complete:true,fetchedAt:"2026-09-22T00:00:00Z",source:"test"}}});
   });
-  await page.goto("/?scene=city");
+  await page.goto("/?scene=city&world=0");
   await openPanel(page);
   await openMapSettings(page);
   await expect(page.locator("#school-map")).toHaveAttribute("data-map-ready","true");
