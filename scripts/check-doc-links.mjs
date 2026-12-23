@@ -9,6 +9,12 @@ const files = [
   "docs/ROADMAP.md",
   "docs/UPGRADE_VALIDATION.md",
   "docs/FULL_REVIEW.md",
+  "docs/REGION_PROFILE.md",
+  "docs/light-map/README.md",
+  "docs/light-map/decisions.md",
+  "docs/education-city/README.md",
+  "docs/school-chart/README.md",
+  "docs/superpowers/specs/2026-09-20-jb-edu-map-design.md",
 ];
 const errors = [];
 for (const file of files) {

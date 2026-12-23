@@ -11,6 +11,8 @@
 5. 해당 지역의 정책 문서와 출처를 `src/lib/profiles/<지역ID>/issues.ts`에 작성합니다. 질문은 공약·백서의 과제 번호와 쪽수, 공개 데이터의 기준일을 근거로 해야 합니다.
 6. 원천 파일을 `data/raw/`에 놓고 `npm run data:build -- --profile=<지역ID>`를 실행합니다. 이 명령은 경계, 읍면동, KESS, 학교 위치, 연도별 이력, 입체 지형, 지표, 교육문제, 문자셋을 차례로 생성하고 검증합니다.
 
+7. [공유 미리보기용 사진](OPERATIONS.md#공유-미리보기)을 그 지역의 화면으로 다시 찍습니다. 미리보기의 글자 자리와 `지도에게 묻기`의 예시 질문(`src/lib/ask/turns.ts`)·안내 문구(`src/components/ask/AskPanel.tsx`), `scripts/check-ask.mjs`의 정답은 전북에 맞춰져 있으므로 함께 고칩니다. 이야기의 문장과 숫자는 자료에서 계산하므로 고칠 것이 없습니다.
+
 `NEXT_PUBLIC_EDU_MAP_PROFILE=<지역ID> npm run dev`로 개발 화면도 같은 profile 이름을 표시할 수 있습니다. 배포 환경에도 같은 환경변수를 설정하세요.
 
 ## 지역별로 준비할 자료
