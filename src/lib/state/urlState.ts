@@ -12,6 +12,7 @@
 "use client";
 
 import { parseAsInteger, parseAsString, parseAsStringLiteral, throttle, useQueryStates } from "nuqs";
+import { commandQuery, type MapCommand } from "../commands/mapCommand";
 import type { SchoolFilters } from "../schools/filter";
 import { afterFilterUpdate, trackFilterUpdate } from "./filterHistory";
 
@@ -57,6 +58,11 @@ export const mapQueryParsers = {
   zeroEntrants: parseAsStringLiteral(["on", "off"] as const).withDefault("off"),
 };
 
+export const sceneParser = parseAsStringLiteral(["city", "flat"] as const);
+
+/** Every key a map command may change. One hook writes them together, so that a single Back takes a command back. */
+export const commandParsers = { ...mapQueryParsers, school: parseAsString, scene: sceneParser };
+
 export interface MapQuery {
   search: string;
   schoolLevel: SchoolFilters["level"];
@@ -101,12 +107,16 @@ export interface MapQuery {
  * drilling of the setters is needed.
  */
 export function useMapQuery(): MapQuery {
-  const [{ q, schoolLevel, indicator, year, region, view, issue, issueMetric, compareRegion, issueLevel, zeroEntrants }, setQuery] = useQueryStates(mapQueryParsers, {
+  const [state, setQuery] = useQueryStates(mapQueryParsers, {
     history: "replace",
     shallow: true,
   });
+  const { q, schoolLevel, indicator, year, region, view, issue, issueMetric, compareRegion, issueLevel, zeroEntrants } = state;
 
   const definition = issueById(issue);
+  // No survey, school or scene is named here, so nothing has to be known about them.
+  const withAnalysis = (command: MapCommand) =>
+    commandQuery(command, { ...state, school: null, scene: null }, { latestYear: 0, yearly: () => true }, true);
   return {
     search: q,
     schoolLevel,
@@ -127,7 +137,10 @@ export function useMapQuery(): MapQuery {
     },
     setIssue(id, metric) {
       const next = issueById(id);
-      afterFilterUpdate(() => { void setQuery({ view: "issues", issue: next?.id ?? null, issueMetric: next ? resolveIssueMetric(next, metric ?? null) : null, ...(next?.id !== definition?.id ? { q: null, schoolLevel: null } : {}) }, { history: "push", limitUrlUpdates: throttle(0) }); });
+      const patch = next
+        ? withAnalysis({ issue: next.id, issueMetric: metric ?? next.metrics[0] })
+        : { view: "issues" as const, issue: null, issueMetric: null, ...(definition ? { q: "", schoolLevel: "all" as const } : {}) };
+      afterFilterUpdate(() => { void setQuery(patch, { history: "push", limitUrlUpdates: throttle(0) }); });
       if (next && typeof window !== "undefined") window.dispatchEvent(new Event(ANALYSIS_REQUEST_EVENT));
     },
     setIssueMetric(metric) {
@@ -138,7 +151,7 @@ export function useMapQuery(): MapQuery {
     setYear(next) { void setQuery({ year: next }); },
     regionCode: region,
     setIndicator(id) {
-      void setQuery({ indicator: id, issue: null, issueMetric: null, view: view === "schools" && (q || schoolLevel !== "all") ? "schools" : "statistics", ...(definition ? { q: null, schoolLevel: null } : {}) }, { limitUrlUpdates: throttle(0) });
+      void setQuery(withAnalysis({ indicator: id }), { limitUrlUpdates: throttle(0) });
       if (typeof window !== "undefined") window.dispatchEvent(new Event(ANALYSIS_REQUEST_EVENT));
     },
     setRegion(code) {

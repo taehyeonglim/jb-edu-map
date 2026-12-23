@@ -90,6 +90,38 @@ describe("useCamera", () => {
     expect(place(result.current.cameraViewState)).toEqual(place(result.current.overview));
   });
 
+  it("주소가 그대로여도 명령을 다시 받으면 고른 곳으로 돌아간다", () => {
+    const layout = layoutOf(1440, 900);
+    const { result, rerender } = renderHook(
+      ({ code, school, flight }: { code: string | null; school: School | null; flight: number }) =>
+        useCamera(layout, REGIONS, code, false, school, flight),
+      { initialProps: { code: null, school: null, flight: 0 } as { code: string | null; school: School | null; flight: number } },
+    );
+    const away = { longitude: 127.3, latitude: 35.6, zoom: 10 };
+    /** The user drags the map away; then the command comes, and the camera has to set off once more. */
+    const goBack = (props: Parameters<typeof rerender>[0]) => {
+      const before = result.current.cameraViewState;
+      act(() => result.current.rememberViewState(away));
+      rerender(props);
+      expect(result.current.cameraViewState).not.toBe(before);
+    };
+
+    goBack({ code: null, school: null, flight: 1 });
+    expect(place(result.current.cameraViewState)).toEqual(place(result.current.overview));
+
+    rerender({ code: "52110", school: null, flight: 2 });
+    const jeonju = place(result.current.cameraViewState);
+    goBack({ code: "52110", school: null, flight: 3 });
+    expect(place(result.current.cameraViewState)).toEqual(jeonju);
+
+    rerender({ code: "52110", school: SCHOOL, flight: 4 });
+    const school = result.current.cameraViewState!;
+    expect(school.zoom).toBeGreaterThan(jeonju!.zoom);
+    // Closing its card moves nothing.
+    rerender({ code: "52110", school: null, flight: 4 });
+    expect(result.current.cameraViewState).toBe(school);
+  });
+
   it("시군으로 확대한 화면에서도 휴대폰의 최소 줌은 전체보기까지 축소할 수 있다", () => {
     const phone: HudLayout = {
       size: { width: 390, height: 844 },

@@ -1,27 +1,12 @@
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { withNuqsTestingAdapter } from "nuqs/adapters/testing";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
-import Dashboard from "@/components/Dashboard";
-import { serveData } from "./serveData";
+import { openDashboard as open, stubBrowser } from "./openDashboard";
 
-/** The whole app, with the table it shows where the map cannot run. */
-beforeEach(() => {
-  serveData();
-  vi.stubGlobal("matchMedia", (media: string) => ({ matches: false, media, addEventListener() {}, removeEventListener() {} }));
-  vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
-});
+beforeEach(() => stubBrowser());
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
-async function open(searchParams: string) {
-  let address = new URLSearchParams(searchParams);
-  render(<Dashboard />, {
-    wrapper: withNuqsTestingAdapter({ searchParams, hasMemory: true, onUrlUpdate: (event) => { address = event.searchParams; } }),
-  });
-  await screen.findByRole("group", { name: "조사 연도" });
-  return { address: () => address };
-}
 const panel = () => screen.getByRole("complementary", { name: "학교 탐색 및 시군 통계" });
 const radio = (year: number) => screen.getByRole("radio", { name: new RegExp(`^${year}`) });
 /** The text of a CSV that a press on `button` saves. */

@@ -86,7 +86,8 @@ export interface DeckMapProps {
   schools?: School[];
   /** The same without the filter by 시군. The city scene dims the others instead of dropping them. */
   provinceSchools?: School[];
-  schoolFocusNonce?: number;
+  /** Counts the commands that name a place, so that the camera also flies when the choice stays the same. */
+  flight?: number;
   statisticsVisible?: boolean;
   interactionBlocked?: boolean;
   indicatorId: string;
@@ -116,7 +117,7 @@ export default function DeckMap({
   onSchoolStatistics,
   schools,
   provinceSchools,
-  schoolFocusNonce = 0,
+  flight = 0,
   statisticsVisible = false,
   interactionBlocked = false,
   issueModel = null,
@@ -187,7 +188,7 @@ export default function DeckMap({
     [world.on, hudLayout, mobile],
   );
   const { overview, cameraViewState, reselect, rememberViewState } = useCamera(
-    cameraLayout, bundle.regions, selectedCode, reduceMotion, selectedSchool, schoolFocusNonce, look, mobile, pillarShare,
+    cameraLayout, bundle.regions, selectedCode, reduceMotion, selectedSchool, flight, look, mobile, pillarShare,
   );
   // 지도 설정 closes by itself when another school is chosen.
   const [settingsPanel, setSettingsPanel] = useState({ schoolId: highlightedSchoolId, open: false });

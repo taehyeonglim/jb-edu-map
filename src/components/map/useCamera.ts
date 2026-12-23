@@ -72,7 +72,8 @@ export function useCamera(
   selectedCode: string | null,
   reduceMotion: boolean,
   selectedSchool: School | null = null,
-  focusNonce = 0,
+  /** A new number flies to what is chosen once more, even if nothing about the choice has changed. */
+  flight = 0,
   look: Look = "city",
   mobile = false,
   /** Share of the full height of the pillar on a school, where pillars are drawn. */
@@ -85,7 +86,7 @@ export function useCamera(
   const previous = useRef<{
     code: string | null;
     schoolId: string | null;
-    focus: number;
+    flight: number;
     reselect: number;
     look: Look;
     mobile: boolean;
@@ -135,8 +136,9 @@ export function useCamera(
     const located = selectedSchool && hasCoordinates(selectedSchool) ? selectedSchool : null;
 
     let shot: Shot | null = null;
-    if (located && (!before || before.focus !== focusNonce || before.schoolId !== selectedSchool!.id)) shot = "school";
-    else if (!before || before.code !== selectedCode || before.reselect !== reselectNonce) shot = region ? "region" : "overview";
+    const asked = !before || before.flight !== flight;
+    if (located && (asked || before.schoolId !== selectedSchool!.id)) shot = "school";
+    else if (asked || before.code !== selectedCode || before.reselect !== reselectNonce) shot = region ? "region" : "overview";
     const chosen = shot !== null;
 
     // Nothing new was chosen but the room changed: reframe the same shot,
@@ -168,7 +170,7 @@ export function useCamera(
       look, mobile, layout, overview,
       schoolId: selectedSchool?.id ?? null,
       code: selectedCode,
-      focus: focusNonce,
+      flight,
       reselect: reselectNonce,
       shot: shot ?? before?.shot ?? "overview",
       view: target ?? before?.view ?? overview,
@@ -191,7 +193,7 @@ export function useCamera(
     regions,
     selectedCode,
     selectedSchool,
-    focusNonce,
+    flight,
     reselectNonce,
     reduceMotion,
     look, mobile, pillarShare,

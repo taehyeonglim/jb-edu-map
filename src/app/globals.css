@@ -118,6 +118,37 @@
   .cyber-timeline:disabled .cyber-timeline-caption { grid-row: 1 / 3; white-space: normal; word-break: keep-all; text-wrap: balance; }
 }
 @container (max-width: 250px) { .cyber-timeline-value, .cyber-timeline-caption strong { display: none; } .cyber-timeline-caption span { text-align: left; } }
+
+/* ⌘K. The browser puts a modal dialog above everything else, whatever its level here. */
+.cyber-find-button { position: absolute; top: 4px; right: 92px; display: flex; align-items: center; justify-content: center; gap: 6px; min-width: 44px; padding-inline: 10px; border: 1px solid var(--color-line); color: var(--color-ink-muted); background: var(--color-paper); white-space: nowrap; }
+.cyber-find-button:hover { color: var(--color-ink); }
+.cyber-find-button svg, .cyber-finder-box svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.cyber-find-button span, .cyber-find-button kbd { display: none; }
+.cyber-find-button kbd, .cyber-finder kbd { padding: 1px 5px; border: 1px solid var(--color-line); border-radius: 3px; color: var(--color-ink-muted); font: 10px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace; }
+/* A phone keeps it above the keyboard on the screen. */
+.cyber-finder { width: min(640px, calc(100vw - 16px)); max-width: none; max-height: 56dvh; margin: 8px auto auto; padding: 0; overflow: hidden; border: 1px solid var(--color-accent); border-radius: 6px; color: var(--color-ink); background: var(--color-paper); box-shadow: 0 24px 80px rgba(0,0,0,.65), 0 0 48px rgba(67,207,224,.14); font-size: 13px; }
+.cyber-finder::backdrop { background: rgba(2,8,15,.62); }
+.cyber-finder[open], .cyber-finder[open]::backdrop { animation: cyber-panel-in var(--control-duration, 0ms) ease-out; }
+.cyber-finder [cmdk-root] { display: flex; flex-direction: column; max-height: inherit; }
+.cyber-finder-box { display: flex; flex: none; align-items: center; gap: 10px; padding-inline: 16px; border-bottom: 1px solid var(--color-line); color: var(--color-accent-text); }
+/* 16px, or an iPhone zooms the page when the box is tapped. The box always has the focus, so its line shows it. */
+.cyber-shell .cyber-finder-box input { flex: 1; min-width: 0; height: 52px; border: 0; outline: 0; color: var(--color-ink); background: none; font-size: 16px; }
+.cyber-finder-box:focus-within { border-bottom-color: var(--color-accent); }
+.cyber-finder-box input::placeholder { color: var(--color-ink-muted); opacity: .8; }
+.cyber-finder-box button { flex: none; color: var(--color-ink-muted); font-size: 12px; }
+.cyber-finder-box button kbd { display: none; }
+.cyber-finder [cmdk-list] { flex: 1; min-height: 0; padding: 4px 8px 8px; overflow-y: auto; overscroll-behavior: contain; scroll-padding-block: 32px 8px; }
+.cyber-finder [cmdk-group-heading] { padding: 10px 10px 4px; color: var(--color-accent-text); font-size: 11px; font-weight: 600; letter-spacing: .04em; }
+.cyber-finder [cmdk-item] { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 12px; min-height: 48px; padding: 6px 10px; border-left: 2px solid transparent; border-radius: 3px; cursor: pointer; }
+.cyber-finder [cmdk-item][aria-selected="true"] { border-left-color: var(--color-accent); background: var(--color-accent-soft); }
+.cyber-finder [cmdk-item] strong { overflow: hidden; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.cyber-finder-detail { grid-row: 2; overflow: hidden; color: var(--color-ink-muted); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.cyber-finder-aside { grid-row: 1 / 3; grid-column: 2; color: var(--color-ink-muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+.cyber-finder-more { padding: 4px 12px; color: var(--color-ink-muted); font-size: 11px; }
+.cyber-finder-none { padding: 24px 12px; color: var(--color-ink-muted); line-height: 1.7; word-break: keep-all; }
+.cyber-finder-none strong { display: block; color: var(--color-ink); }
+.cyber-finder footer { display: flex; flex: none; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 8px 16px; border-top: 1px solid var(--color-line); color: var(--color-ink-muted); font-size: 11px; }
+
 .analysis-chart { min-width: 0; }
 .analysis-chart .analysis-bar-row { min-height: 42px; }
 .cyber-settings { position: absolute; right: 12px; top: var(--map-top); z-index: 25; }
@@ -182,6 +213,13 @@
   .cyber-hud button { min-width: 28px; height: 28px; padding-block: 3px; }
   .cyber-hud :where(.py-2) { padding-block: 4px; }
   .cyber-explorer-backdrop, .cyber-analysis-peek { display: none; }
+  .cyber-find-button { position: static; margin-left: auto; }
+  .cyber-find-button span, .cyber-find-button kbd { display: inline; }
+  .cyber-finder { max-height: min(600px, calc(100dvh - 140px)); margin-top: min(13dvh, 120px); }
+  .cyber-finder-box button kbd { display: inline; }
+  .cyber-finder-box button span { display: none; }
+  .cyber-finder [cmdk-item] { grid-template-columns: auto minmax(0, 1fr) auto; min-height: 34px; padding-block: 4px; }
+  .cyber-finder-detail, .cyber-finder-aside { grid-row: auto; grid-column: auto; }
   .cyber-timeline { left: 74px; right: 304px; bottom: 12px; max-width: 620px; margin-inline: auto; height: 60px; grid-template-columns: 36px minmax(0, 1fr); }
   .cyber-timeline-play { width: 36px; height: 36px; }
   .cyber-timeline-caption[data-notice="false"] { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }

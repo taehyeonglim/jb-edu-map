@@ -12,10 +12,10 @@ export interface SchoolFilters {
   level: SchoolLevel | "all";
 }
 
-export function filterSchools(
-  schools: School[],
+export function filterSchools<S extends Pick<School, "id" | "name" | "level" | "regionCode">>(
+  schools: S[],
   filters: SchoolFilters,
-): School[] {
+): S[] {
   const query = filters.name.trim().normalize("NFC").toLocaleLowerCase("ko-KR");
   return schools
     .filter(
