@@ -53,6 +53,21 @@ describe("Places", () => {
     expect(places.read(0, ROW.place)[0]).not.toBe(places.read(1, ROW.place)[0]);
   });
 
+  it("can put everything out, so that the same lights and pillars arrive once more", () => {
+    const places = new Places([436, 310]);
+    places.aim(lights([mark("a", 3), mark("b", 5)]), 1);
+    const before = [...places.lights.slice(0, places.used * 2)];
+    places.darken();
+    expect(places.aim(lights([mark("a", 3), mark("b", 5)]), 1)).toBe(8);
+    expect(places.read(0, ROW.place).slice(2)).toEqual([0, 3]);
+    expect(places.read(1, ROW.place).slice(2)).toEqual([0, 5]);
+    expect([...places.lights.slice(0, places.used * 2)]).toEqual(before);
+    places.aim(pillars([mark("a", 10)]), 1);
+    places.darken();
+    places.aim(pillars([mark("a", 10)]), 1);
+    expect(places.read(0, ROW.pillar).slice(0, 2)).toEqual([0, 0.5]);
+  });
+
   it("continues from where an interrupted change was", () => {
     const places = new Places([436, 310]);
     places.aim(lights([mark("a", 10)]), 1);

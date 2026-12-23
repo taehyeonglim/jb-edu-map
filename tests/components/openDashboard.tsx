@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { withNuqsTestingAdapter, type UrlUpdateEvent } from "nuqs/adapters/testing";
 import { vi } from "vitest";
 
@@ -30,7 +30,8 @@ export async function openDashboard(searchParams: string) {
   render(<Dashboard />, {
     wrapper: withNuqsTestingAdapter({ searchParams, hasMemory: true, onUrlUpdate: (event) => { address = event.searchParams; updates.push(event); } }),
   });
-  await screen.findByRole("group", { name: "조사 연도" });
+  await screen.findByRole("main");
+  await act(async () => {}); // until it also listens to the keys
   updates.length = 0;
   return { address: () => address, updates };
 }

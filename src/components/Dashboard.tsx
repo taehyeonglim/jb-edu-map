@@ -4,6 +4,8 @@ import { parseAsString, useQueryState } from "nuqs";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import Finder from "@/components/find/Finder";
+import Story from "@/components/story/Story";
+import { worldChoice } from "@/components/world/capability";
 import IssueExplorer from "@/components/panels/IssueExplorer";
 import { useIssueData } from "@/lib/issues/useIssueData";
 import { issueById } from "@/lib/issues/registry";
@@ -21,7 +23,7 @@ import RegionPanel from "@/components/panels/RegionPanel";
 import MetricDetailCharts from "@/components/panels/MetricDetailCharts";
 import Timeline from "@/components/panels/Timeline";
 import TopBar from "@/components/panels/TopBar";
-import type { MapCommand } from "@/lib/commands/mapCommand";
+import type { MapCommand, SceneNumber } from "@/lib/commands/mapCommand";
 import { useMapCommand } from "@/lib/commands/useMapCommand";
 import { DataProvider, useData, useRetry } from "@/lib/data/DataProvider";
 import type { DataBundle } from "@/lib/data/types";
@@ -30,7 +32,7 @@ import type { RegionCode } from "@/lib/geo/regions";
 import { absentSchool, factsForYear } from "@/lib/history/year";
 import { useLatestData, useSchoolHistory, useYear, YearProvider } from "@/lib/history/YearProvider";
 import { indicatorById } from "@/lib/indicators/registry";
-import { ANALYSIS_REQUEST_EVENT, MAP_VIEWS, useMapQuery } from "@/lib/state/urlState";
+import { ANALYSIS_REQUEST_EVENT, MAP_VIEWS, storyParser, useMapQuery } from "@/lib/state/urlState";
 import { afterFilterUpdate } from "@/lib/state/filterHistory";
 
 function CenteredMessage({ children }: { children: ReactNode }) {
@@ -67,6 +69,7 @@ function DataErrorMessage({ error }: { error: string }) {
 }
 
 const ACTIONS: FindItem[] = [
+  { id: "action:story", kind: "action", name: "이야기로 보기", detail: "지도가 차례로 보여주는 여섯 장면", command: { story: 1 } },
   { id: "action:province", kind: "action", name: "전북 전체 보기", detail: "처음 자리로", command: { region: null, school: null } },
   { id: "action:city", kind: "action", name: "빛의 전북", detail: "학교마다 학생 수만큼 빛나는 입체 화면", command: { scene: "city" } },
   { id: "action:flat", kind: "action", name: "평면 지도", detail: "위에서 내려다보는 화면", command: { scene: "flat" } },
@@ -80,6 +83,8 @@ function DashboardInner({
   exploreRequest,
   finding,
   setFinding,
+  story,
+  setStory,
 }: {
   bundle: DataBundle;
   indicatorId: string;
@@ -88,6 +93,9 @@ function DashboardInner({
   exploreRequest: number;
   finding: boolean;
   setFinding: (finding: boolean) => void;
+  /** The scene of 이야기 that is open. */
+  story: SceneNumber | null;
+  setStory: (scene: SceneNumber | null) => void;
 }) {
   const def = indicatorById(indicatorId);
   if (!def) throw new Error(`Dashboard: unknown indicatorId "${indicatorId}"`);
@@ -109,8 +117,8 @@ function DashboardInner({
   // `bundle` is the survey on screen. The education questions exist only for the newest one.
   const latestData = useLatestData();
   const latest = latestData.status === "ready" ? latestData.bundle : bundle;
-  const { year, error: historyError, fixedBecause } = useYear();
-  const history = useSchoolHistory(highlightedSchoolId !== null || finding);
+  const { year, pending: pendingYear, error: historyError, fixedBecause } = useYear();
+  const history = useSchoolHistory(highlightedSchoolId !== null || finding || story !== null);
   const { state: issueState, retry: retryIssues } = useIssueData(
     !!issueId ||
       tab === "issues" ||
@@ -176,6 +184,10 @@ function DashboardInner({
   }
   /** Counts the commands that name a place: the camera flies there even if the address already says so. */
   const [flight, setFlight] = useState(0);
+  /** Counts how often the lights have to come down once more. */
+  const [arrival, setArrival] = useState(0);
+  /** Whether the map draws a light for every student: a guess until the map is there, so that the story does not change its words. */
+  const [lights, setLights] = useState(() => worldChoice() !== "off");
   const panelButtonRef = useRef<HTMLButtonElement>(null);
   const panelReturnFocusRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -268,9 +280,12 @@ function DashboardInner({
   }, [collapsed]);
 
   const closePanel = () => { setPanelOpen(false); setCollapsed(true); };
-  const arrive = ({ school: id, region }: MapCommand) => {
+  const arrive = ({ school: id, region, story: scene }: MapCommand) => {
     const compact = window.matchMedia("(max-width: 1023px)").matches;
-    if (id && latest.schools.schools.some((s) => s.id === id && !hasCoordinates(s))) {
+    if (scene) {
+      if (region !== undefined) setFlight((n) => n + 1);
+      closePanel();
+    } else if (id && latest.schools.schools.some((s) => s.id === id && !hasCoordinates(s))) {
       // Its card has no place on the map, so it is in the panel.
       setCollapsed(false);
       setPanelOpen(compact);
@@ -304,7 +319,7 @@ function DashboardInner({
         aria-live="polite"
         className="sr-only"
         data-testid="indicator-announcement"
-      >{`지표 변경: ${mapMetric.title}`}</span>
+      >{story ? "" : `지표 변경: ${mapMetric.title}`}</span>
       <div className="relative flex min-h-0 flex-1 overflow-hidden">
         {panelOpen && (
           <button
@@ -535,7 +550,11 @@ function DashboardInner({
             mapMetric={mapMetric}
             indicatorId={indicatorId}
             selectedCode={regionCode}
-            onSelect={setRegion}
+            // During the story only a 시군 is a choice; a press on the sea is not.
+            onSelect={story ? (code) => { if (code) run({ region: code }); } : setRegion}
+            telling={story !== null}
+            arrival={arrival}
+            onLights={setLights}
             highlightedSchoolId={highlightedSchoolId}
             selectedSchool={selectedSchool}
             onHighlightSchool={selectSchool}
@@ -552,8 +571,22 @@ function DashboardInner({
             }
             interactionBlocked={panelOpen}
           />
-          <Timeline bundle={bundle} />
-          {metricPending && (
+          {story ? (
+            <Story
+              at={story}
+              latest={latest}
+              history={history}
+              lights={lights}
+              waiting={pendingYear !== null}
+              busy={finding}
+              run={run}
+              onScene={setStory}
+              onCurtain={() => setArrival((n) => n + 1)}
+              onFind={() => setFinding(true)}
+              onClose={() => setStory(null)}
+            />
+          ) : <Timeline bundle={bundle} />}
+          {!story && metricPending && (
             <div
               role="status"
               className="absolute inset-0 z-20 flex items-center justify-center bg-surface/90 p-6 text-sm"
@@ -570,7 +603,7 @@ function DashboardInner({
               )}
             </div>
           )}
-          <button
+          {!story && <button
             ref={panelButtonRef}
             type="button"
             onClick={(event) => {
@@ -583,12 +616,12 @@ function DashboardInner({
             aria-expanded={panelOpen || !collapsed}
           >
             학교·통계
-          </button>
-          {!panelOpen && !selectedSchool && <button type="button" className="cyber-analysis-peek cyber-frame lg:hidden" data-map-obstacle="analysis-peek" aria-label="분석 펼치기" onClick={() => { setCollapsed(false); setPanelOpen(true); }}>
+          </button>}
+          {!story && !panelOpen && !selectedSchool && <button type="button" className="cyber-analysis-peek cyber-frame lg:hidden" data-map-obstacle="analysis-peek" aria-label="분석 펼치기" onClick={() => { setCollapsed(false); setPanelOpen(true); }}>
             <strong className="min-w-0 truncate text-sm">{metricPending ? "자료 불러오는 중…" : mapMetric.summary}</strong>
             <span className="shrink-0 text-xs text-accent-text">분석 펼치기 ↑</span>
           </button>}
-          {selectedSchool && !hasCoordinates(selectedSchool) && (
+          {!story && selectedSchool && !hasCoordinates(selectedSchool) && (
             <button
               type="button"
               aria-label={`${selectedSchool.name} 학교 정보 보기`}
@@ -643,11 +676,18 @@ function DashboardBody() {
   const state = useData();
   const [exploreRequest, setExploreRequest] = useState(0);
   const [finding, setFinding] = useState(false);
+  const [story, setStory] = useQueryState("story", storyParser);
   const bundle = state.status === "ready" ? state.bundle : null;
 
   return (
-    <div className="cyber-shell bg-paper text-ink">
-      <TopBar indicatorId={indicatorId} bundle={bundle} onExploreIssues={() => setExploreRequest(n => n + 1)} onFind={() => setFinding(true)} />
+    <div className="cyber-shell bg-paper text-ink" data-story={story ?? undefined}>
+      <TopBar
+        indicatorId={indicatorId}
+        bundle={bundle}
+        onExploreIssues={() => setExploreRequest(n => n + 1)}
+        onFind={() => setFinding(true)}
+        onStory={() => afterFilterUpdate(() => { void setStory(1, { history: "push" }); })}
+      />
       {state.status === "loading" && (
         <CenteredMessage>데이터 불러오는 중…</CenteredMessage>
       )}
@@ -658,6 +698,8 @@ function DashboardBody() {
           exploreRequest={exploreRequest}
           finding={finding}
           setFinding={setFinding}
+          story={story}
+          setStory={(scene) => void setStory(scene)}
           indicatorId={indicatorId}
           regionCode={regionCode}
           setRegion={setRegion}

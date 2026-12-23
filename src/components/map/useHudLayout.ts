@@ -7,7 +7,7 @@ export interface MapInsets { top: number; right: number; bottom: number; left: n
 /** One measurement pass: the canvas size and what covers it always belong together. */
 export interface HudLayout {
   size: { width: number; height: number };
-  /** Full-width header, full-height side panel, and the years along the bottom. */
+  /** Full-width header, full-height side panel, the years along the bottom, and the words of 이야기. */
   insets: MapInsets;
   /** A corner card, not a bottom bar: the camera decides whether to go beside or above it. */
   legend: HudRect | null;
@@ -49,6 +49,8 @@ export function useHudLayout(container: RefObject<HTMLElement | null>) {
         if (element.dataset.mapObstacle === "header") insets.top = bottom + 12;
         if (element.dataset.mapObstacle === "panel" && bounds.width >= 1024) insets.left = right + 12;
         if (element.dataset.mapObstacle === "timeline") insets.bottom = bounds.height - top + 12;
+        // The words of 이야기 stand beside the map, or below it over the full width.
+        if (element.dataset.mapObstacle === "story") Object.assign(insets, right < bounds.width ? { left: right + 12 } : { bottom: bounds.height - top + 12 });
         if (element.dataset.mapObstacle === "legend") legend = box;
         if (element.dataset.mapObstacle === "analysis-peek") peek = box;
       });

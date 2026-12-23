@@ -101,7 +101,7 @@ it("offers what it can do before anything is typed, and starts empty every time"
   expect(lines().map((line) => line.textContent).join()).toContain("전북 전체 보기");
   await userEvent.type(screen.getByRole("combobox", { name: "찾기" }), "호그와트");
   expect(lines()).toHaveLength(0);
-  expect(finder()).toHaveTextContent("찾지 못했습니다");
+  expect(finder()).toHaveTextContent("‘호그와트’를 찾지 못했습니다");
   await userEvent.keyboard("{Meta>}k{/Meta}");
   await waitFor(() => expect(screen.queryByRole("dialog", { name: "찾기" })).toBeNull());
   await userEvent.click(within(screen.getByRole("banner")).getByRole("button", { name: "찾기" }));

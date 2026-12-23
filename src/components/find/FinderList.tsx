@@ -1,6 +1,7 @@
 "use client";
 
 import { Command } from "cmdk";
+import { josa } from "es-hangul";
 import { useMemo, useState } from "react";
 
 import type { DataBundle } from "@/lib/data/types";
@@ -54,7 +55,7 @@ export default function FinderList({ latest, history, actions, yearly, onChoose,
           </Command.Group>
         ))}
         {!groups.length && (
-          <p className="cyber-finder-none"><strong>‘{query.trim()}’을(를) 찾지 못했습니다.</strong> 학교, 시군, 지표 이름의 일부나 초성으로 찾아보세요.</p>
+          <p className="cyber-finder-none"><strong>‘{query.trim()}’{/[가-힣]$/.test(query.trim()) ? josa.pick(query.trim(), "을/를") : "을(를)"} 찾지 못했습니다.</strong> 학교, 시군, 지표 이름의 일부나 초성으로 찾아보세요.</p>
         )}
       </Command.List>
       <footer>

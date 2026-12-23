@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState, type CSSProperties } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import DeckGL, { type DeckGLRef } from "@deck.gl/react";
 import { MapView, type MapViewState, type ViewStateChangeParameters } from "@deck.gl/core";
 import { DarkGlassTheme, ResetViewWidget, ZoomWidget } from "@deck.gl/widgets";
@@ -88,6 +88,12 @@ export interface DeckMapProps {
   provinceSchools?: School[];
   /** Counts the commands that name a place, so that the camera also flies when the choice stays the same. */
   flight?: number;
+  /** 이야기 is open and leads the map. */
+  telling?: boolean;
+  /** Counts how often the lights have to come down once more. */
+  arrival?: number;
+  /** Tells whether this map draws one light per student. */
+  onLights?: (lights: boolean) => void;
   statisticsVisible?: boolean;
   interactionBlocked?: boolean;
   indicatorId: string;
@@ -118,6 +124,9 @@ export default function DeckMap({
   schools,
   provinceSchools,
   flight = 0,
+  telling = false,
+  arrival = 0,
+  onLights,
   statisticsVisible = false,
   interactionBlocked = false,
   issueModel = null,
@@ -138,6 +147,11 @@ export default function DeckMap({
   const gpu = useGpu(containerRef);
   const { scene, setScene, enabled: sceneChoice } = useScene();
   const world = useWorld(scene === "city");
+  const { able } = world;
+  useEffect(() => {
+    onLights?.(able);
+    return () => onLights?.(false);
+  }, [onLights, able]);
   const look: Look = world.on ? "world" : scene;
 
   // ---- what is measured
@@ -164,8 +178,8 @@ export default function DeckMap({
       metric, chart: schoolChart, selectedCode, compareCode, chosenId: highlightedSchoolId,
       schools: provinceSchools?.filter(hasCoordinates) ?? positionedSchools,
     }),
-    selectedCode, compareCode,
-  } : null, [world.on, metric, schoolChart, selectedCode, compareCode, highlightedSchoolId, provinceSchools, positionedSchools]);
+    selectedCode, compareCode, arrival,
+  } : null, [world.on, metric, schoolChart, selectedCode, compareCode, arrival, highlightedSchoolId, provinceSchools, positionedSchools]);
   const raised = view && view.marks.kind !== "none" ? view.marks.kind : null;
   const pillarShare = useMemo(() => {
     if (!view) return null;
@@ -187,9 +201,9 @@ export default function DeckMap({
     () => (world.on && hudLayout ? { ...hudLayout, headroom: mobile ? PILLAR_ROOM.phone : PILLAR_ROOM.desktop } : hudLayout),
     [world.on, hudLayout, mobile],
   );
-  const { overview, cameraViewState, reselect, rememberViewState } = useCamera(
-    cameraLayout, bundle.regions, selectedCode, reduceMotion, selectedSchool, flight, look, mobile, pillarShare,
-  );
+  const { overview, cameraViewState, reselect, rememberViewState } = useCamera({
+    layout: cameraLayout, regions: bundle.regions, selectedCode, reduceMotion, selectedSchool, flight, look, mobile, pillarShare, telling,
+  });
   // 지도 설정 closes by itself when another school is chosen.
   const [settingsPanel, setSettingsPanel] = useState({ schoolId: highlightedSchoolId, open: false });
   const settingsOpen = settingsPanel.schoolId === highlightedSchoolId && settingsPanel.open;
@@ -243,9 +257,9 @@ export default function DeckMap({
     openingZoom: selectedSchool?.lat != null && selectedSchool.lng != null ? SCHOOL_ZOOM : VIEW_LIMITS.minZoom,
     selectRegion,
   });
-  const onViewStateChange = useCallback(<T extends MapViewState>({ viewState }: ViewStateChangeParameters<T>) => {
+  const onViewStateChange = useCallback(<T extends MapViewState>({ viewState, interactionState }: ViewStateChangeParameters<T>) => {
     const next = { ...viewState, bearing: 0, pitch: scenePitch(look, viewState.zoom, mobile) };
-    rememberViewState(next);
+    rememberViewState(next, !interactionState.inTransition);
     noteZoom(next.zoom);
     return next;
   }, [rememberViewState, noteZoom, look, mobile]);
@@ -372,7 +386,7 @@ export default function DeckMap({
           useDevicePixels={Math.min(window.devicePixelRatio || 1, mobile ? 1 : 1.5)}
         />
       )}
-      {selectedSchool && labelViewport && !(settingsOpen && labelViewport.width < 1024) && (
+      {selectedSchool && labelViewport && !telling && !(settingsOpen && labelViewport.width < 1024) && (
         <SchoolHud
           school={selectedSchool}
           viewport={labelViewport}
@@ -408,12 +422,12 @@ export default function DeckMap({
         items={settings.items}
         attribution={world.on && (zoom < STREET_FROM || settings.basemap === "off") ? TERRAIN_ATTRIBUTION : settings.basemap !== "off" ? BASEMAP_ATTRIBUTION : undefined}
       >
-        {scene === "city" && !(world.on && zoom < BUILDINGS_HINT_FROM) && (
+        {scene === "city" && !(world.on && zoom < BUILDINGS_HINT_FROM) && (buildings.visible || !telling) && (
           <BuildingStatus visible={buildings.visible} fetchedAt={buildings.fetchedAt} incomplete={buildings.incomplete} onRetry={buildings.retry} />
         )}
       </MapOverlay>
       {gpu.contextLost && <ContextLostNotice onReopen={reopenFlat} />}
-      <div aria-live="polite" className="sr-only">{texts.announcement}</div>
+      <div aria-live="polite" className="sr-only">{telling ? "" : texts.announcement}</div>
     </div>
   );
 }

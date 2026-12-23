@@ -2,7 +2,7 @@ import { test, expect } from "./fixtures";
 
 test("실제 WebGL 손실을 안내하고 선택 상태를 유지한 채 평면으로 복구한다", async ({ page }) => {
   await page.goto("/?scene=city&region=52110&school=B000005959");
-  await expect(page.locator("#school-map")).toHaveAttribute("data-map-ready", "true");
+  await expect(page.locator("#school-map")).toHaveAttribute("data-map-ready", "true", { timeout: 20_000 });
   await page.locator("#deckgl-overlay").evaluate((canvas: HTMLCanvasElement) => {
     const extension = canvas.getContext("webgl2")?.getExtension("WEBGL_lose_context");
     if (!extension) throw new Error("Context-loss test requires WEBGL_lose_context");

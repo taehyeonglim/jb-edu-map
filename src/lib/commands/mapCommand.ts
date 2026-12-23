@@ -24,10 +24,15 @@ export interface MapCommand {
   school?: string | null;
   year?: number | null;
   scene?: "city" | "flat";
+  /** The scene of 이야기 it belongs to. A command without one ends the story. */
+  story?: SceneNumber;
+  /** Also takes away what hides or marks some of the schools: a search, a school level, the ring around schools without entrants. */
+  unfiltered?: true;
 }
 
 /** The part of the address that commands change, with its defaults filled in. */
 export type MapState = inferParserType<typeof commandParsers>;
+export type SceneNumber = NonNullable<MapState["story"]>;
 
 /** What the rules need to know that the address does not say. */
 export interface CommandContext {
@@ -53,7 +58,9 @@ export function commandQuery(command: MapCommand, now: MapState, { latestYear, y
   const noFilters = { q: "", schoolLevel: "all" } as const;
   const noIssue = { issue: null, issueMetric: null };
 
+  next.story = command.story ?? null;
   if (command.scene) next.scene = command.scene;
+  if (command.unfiltered) Object.assign(next, noFilters, { zeroEntrants: "off" });
   if (command.year !== undefined) setYear(command.year);
   // The card of a school would stay in front of the place that was asked for.
   if (command.region !== undefined) Object.assign(next, { region: command.region, school: null });

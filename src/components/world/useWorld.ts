@@ -28,7 +28,8 @@ export function useWorld(wanted: boolean) {
   const [failed, setFailed] = useState(false);
   const [assets, setAssets] = useState<WorldAssets | null>(null);
   const [backend, setBackend] = useState<string | null>(null);
-  const on = wanted && choice !== "off" && !failed;
+  const able = choice !== "off" && !failed;
+  const on = wanted && able;
   const onFail = useCallback(() => { setFailed(true); setBackend(null); }, []);
   useEffect(() => {
     if (!on) return;
@@ -42,5 +43,5 @@ export function useWorld(wanted: boolean) {
     });
     return () => { dropped = true; };
   }, [on, onFail]);
-  return { on, webglOnly: choice === "webgl", assets, /** Set once the scene has replaced the plain map. */ backend: on ? backend : null, onReady: setBackend, onFail };
+  return { on, /** Whether the raised view would be drawn like this, also while the flat one is on screen. */ able, webglOnly: choice === "webgl", assets, /** Set once the scene has replaced the plain map. */ backend: on ? backend : null, onReady: setBackend, onFail };
 }

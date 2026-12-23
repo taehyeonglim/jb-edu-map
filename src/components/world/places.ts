@@ -88,6 +88,15 @@ export class Places {
     return lit;
   }
 
+  /** Puts everything out at once, so that the next state arrives out of the dark like the first one did. */
+  darken() {
+    for (let place = 0; place < this.count; place++) {
+      const p = (ROW.place * this.columns + place) * 4, q = (ROW.pillar * this.columns + place) * 4;
+      this.data.fill(0, p + 2, p + 4);
+      this.data.fill(0, q, q + 2);
+    }
+  }
+
   private add(key: string, lng: number, lat: number) {
     if (this.count === this.columns) this.widen();
     const place = this.count++, [x, y] = toCommon(lng, lat);

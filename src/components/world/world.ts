@@ -10,16 +10,18 @@ import { buildLights } from "./lights";
 import type { WorldMarks } from "./marks";
 import { buildPillars } from "./pillars";
 import { FAINT, linear, Places } from "./places";
-import { pillarPixels, ramp, STREET_FROM, STREET_TO } from "./scale";
+import { ARRIVE_MS, CHANGE_MS, pillarPixels, ramp, soft, STREET_FROM, STREET_TO } from "./scale";
 import { createStage } from "./stage";
 
 /** How a new state arrives: the first one rains down, later ones only move what differs. */
-const ARRIVE = { ms: 3200, drop: 1.5 }, CHANGE = { ms: 1100, drop: 0.32 };
+const ARRIVE = { ms: ARRIVE_MS, drop: 1.5 }, CHANGE = { ms: CHANGE_MS, drop: 0.32 };
 
 export interface WorldView {
   marks: WorldMarks;
   selectedCode: string | null;
   compareCode: string | null;
+  /** Another number puts everything out and lets it arrive once more. */
+  arrival: number;
 }
 
 export interface World {
@@ -75,10 +77,9 @@ export async function createWorld({ canvas, assets, relief, edges, forceWebGL, c
   pipeline.outputNode = vec4(picture.rgb.add(interleavedGradientNoise(screenCoordinate.xy).sub(0.5).div(255)), 1);
 
   // ---- the running change
-  let begun = false, started = Infinity, span = 0, stale = true, lit = 0;
+  let begun = false, started = Infinity, span = 0, stale = true, lit = 0, arrived = 0;
   const from = { plate: 0, exact: 0, sparse: 0 }, to = { plate: 0, exact: 0, sparse: 0 };
   const progress = (now: number) => (span ? Math.min(1, Math.max(0, now - started) / span) : 1);
-  const soft = (t: number) => t * t * (3 - 2 * t);
   const between = (key: keyof typeof from, ease: number) => from[key] + (to[key] - from[key]) * ease;
 
   return {
@@ -87,8 +88,11 @@ export async function createWorld({ canvas, assets, relief, edges, forceWebGL, c
       renderer.setPixelRatio(pixelRatio);
       renderer.setSize(width, height, false);
     },
-    show({ marks, selectedCode, compareCode }, now, still) {
-      const ease = soft(progress(now)), dark = !begun || (lit === 0 && ease === 1);
+    show({ marks, selectedCode, compareCode, arrival }, now, still) {
+      const again = arrival !== arrived;
+      arrived = arrival;
+      if (again) places.darken();
+      const ease = again ? 1 : soft(progress(now)), dark = !begun || again || (lit === 0 && ease === 1);
       lit = places.aim(marks, ease);
       for (const key of ["plate", "exact", "sparse"] as const) from[key] = between(key, ease);
       to.plate = marks.plates ? 1 : 0;
@@ -112,7 +116,7 @@ export async function createWorld({ canvas, assets, relief, edges, forceWebGL, c
       stage.refresh();
       lights.refresh();
       pillars.refresh();
-      const pace = begun ? CHANGE : ARRIVE;
+      const pace = begun && !again ? CHANGE : ARRIVE;
       u.drop.value = pace.drop;
       started = begun ? now : Infinity;
       span = still ? 0 : pace.ms;

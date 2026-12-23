@@ -25,8 +25,13 @@ type OverviewViewState = ReturnType<typeof fitOverview>;
 export type CameraViewState = OverviewViewState & {
   transitionInterpolator?: FlyToInterpolator;
   transitionDuration?: number | "auto";
+  transitionEasing?: (t: number) => number;
   _nonce: number;
 };
+
+/** How long the map flies to what has been chosen: quickly at work, slowly enough to follow in 이야기. */
+const FLIGHT_MS = { plain: 550, told: 2600 };
+const easeInOut = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2);
 
 type Room = Pick<HudLayout, "size" | "insets" | "legend" | "peek"> & {
   /** Space kept free above the land for the pillars that stand on it. */
@@ -50,35 +55,43 @@ const frameAround = ({ size, insets, legend, peek, headroom = 0 }: Room) => ({
 /** What the card of a school takes below it, gap included: all of it, and the least that still tells something. */
 const CARD_BELOW = { most: 342, least: 190 };
 
+/** The name of a school, under the foot of its pillar. */
+const NAME_BELOW = 48;
+
 /**
  * Puts a school in the lower part of the free area, leaving room for its card
  * above. A phone has none beside it, so under a pillar the card goes below.
+ * Without a card (`alone`) the pillar stands in the middle.
  */
-function frameSchool(school: { longitude: number; latitude: number; zoom: number }, { size, insets, legend, headroom = 0 }: Room, pitch: number, mobile: boolean, share: number) {
+function frameSchool(school: { longitude: number; latitude: number; zoom: number }, { size, insets, legend, headroom = 0 }: Room, pitch: number, mobile: boolean, share: number, alone: boolean) {
   const floor = size.height - Math.max(insets.bottom, legend ? size.height - legend.top + 12 : 0);
   const viewport = new WebMercatorViewport({ ...school, ...size, pitch, bearing: 0 });
   const x = insets.left + (size.width - insets.left - insets.right) / 2;
   let y = insets.top + headroom + Math.max(80, floor - insets.top - headroom) * (mobile ? 0.9 : 0.65);
-  if (mobile && share > 0) {
-    const { foot, top } = pillarOnScreen(viewport, { lng: school.longitude, lat: school.latitude }, share);
-    y = Math.min(Math.max(insets.top + foot[1] - top[1], floor - CARD_BELOW.most), floor - CARD_BELOW.least);
-  }
+  const { foot, top } = pillarOnScreen(viewport, { lng: school.longitude, lat: school.latitude }, share);
+  const length = foot[1] - top[1];
+  if (alone) y = Math.min((insets.top + floor + length) / 2, floor - NAME_BELOW);
+  else if (mobile && share > 0) y = Math.min(Math.max(insets.top + length, floor - CARD_BELOW.most), floor - CARD_BELOW.least);
   return viewport.panByPosition([school.longitude, school.latitude], [x, y]);
 }
 
-export function useCamera(
-  layout: Room | null,
-  regions: RegionsFeatureCollection,
-  selectedCode: string | null,
-  reduceMotion: boolean,
-  selectedSchool: School | null = null,
+export function useCamera({
+  layout, regions, selectedCode, reduceMotion, selectedSchool = null, flight = 0, look, mobile, pillarShare = null, telling = false,
+}: {
+  layout: Room | null;
+  regions: RegionsFeatureCollection;
+  selectedCode: string | null;
+  reduceMotion: boolean;
+  selectedSchool?: School | null;
   /** A new number flies to what is chosen once more, even if nothing about the choice has changed. */
-  flight = 0,
-  look: Look = "city",
-  mobile = false,
+  flight?: number;
+  look: Look;
+  mobile: boolean;
   /** Share of the full height of the pillar on a school, where pillars are drawn. */
-  pillarShare: ((school: PositionedSchool) => number) | null = null,
-) {
+  pillarShare?: ((school: PositionedSchool) => number) | null;
+  /** 이야기 is open: the map takes its time, and stays in the frame that the text leaves. */
+  telling?: boolean;
+}) {
   const [cameraViewState, setCameraViewState] =
     useState<CameraViewState | null>(null);
   const [reselectNonce, setReselectNonce] = useState(0);
@@ -97,8 +110,11 @@ export function useCamera(
   } | null>(null);
   const sequence = useRef(0);
   const reselect = useCallback(() => setReselectNonce((n) => n + 1), []);
-  const rememberViewState = useCallback((view: Record<string, unknown>) => {
+  /** The user has moved the map since the app last framed it. */
+  const moved = useRef(false);
+  const rememberViewState = useCallback((view: Record<string, unknown>, byHand = true) => {
     latest.current = { ...latest.current, ...view } as CameraViewState;
+    if (byHand) moved.current = true;
   }, []);
 
   // Late layout shifts while the page is still opening may move the map; once
@@ -111,6 +127,9 @@ export function useCamera(
     events.forEach((name) => window.addEventListener(name, touch, options));
     return () => events.forEach((name) => window.removeEventListener(name, touch, options));
   }, []);
+
+  // The story opens and closes everything around the map at once. The shot follows, up to and including the first change after it.
+  const follows = useRef(false);
 
   const outline = useMemo(() => outlineOf(regions.features), [regions]);
   /** The one definition of "the whole province", used on load and by 전체보기. */
@@ -143,17 +162,21 @@ export function useCamera(
 
     // Nothing new was chosen but the room changed: reframe the same shot,
     // unless the user has moved the map away from where the app put it.
+    if (telling) follows.current = true;
+    let told = telling;
     if (!shot && before) {
       const resized = before.layout.size.width !== layout.size.width || before.layout.size.height !== layout.size.height;
-      if (resized || (!touched.current && roomKey(before.layout) !== roomKey(layout)))
-        shot = sameView(current, before.overview) ? "overview" : sameView(current, before.view) ? before.shot : null;
+      const otherRoom = roomKey(before.layout) !== roomKey(layout);
+      if (resized || (otherRoom && (!touched.current || follows.current)))
+        shot = sameView(current, before.overview) ? "overview" : !moved.current || sameView(current, before.view) ? before.shot : null;
+      if (otherRoom && follows.current) { told = true; follows.current = telling; }
     }
 
     let target: OverviewViewState | null = null;
     if (shot === "school" && located) {
       const zoom = Math.min(18, Math.max(current?.zoom ?? 0, SCHOOL_ZOOM));
       const spot = { longitude: located.lng, latitude: located.lat, zoom };
-      target = { ...overview, zoom, ...frameSchool(spot, layout, scenePitch(look, zoom, mobile), mobile, pillarShare?.(located) ?? 0) };
+      target = { ...overview, zoom, ...frameSchool(spot, layout, scenePitch(look, zoom, mobile), mobile, pillarShare?.(located) ?? 0, telling) };
     } else if (shot === "region" && region) {
       target = {
         ...fitRegion(region.properties.bbox, layout.size, {
@@ -182,10 +205,13 @@ export function useCamera(
       pitch: scenePitch(look, from.zoom, mobile),
       bearing: 0,
       transitionInterpolator: new SceneFlyToInterpolator(look, mobile),
-      transitionDuration: reduceMotion || !current || (!chosen && !sceneOnly) ? 0 : 550,
+      transitionDuration: reduceMotion || !current || (!chosen && !sceneOnly && !told) ? 0 : telling ? FLIGHT_MS.told : FLIGHT_MS.plain,
+      transitionEasing: telling ? easeInOut : undefined,
       _nonce: ++sequence.current,
     };
     latest.current = next;
+    // Another tilt alone keeps the place that the user has moved to.
+    if (target) moved.current = false;
     setCameraViewState(next);
   }, [
     layout,
@@ -196,7 +222,7 @@ export function useCamera(
     flight,
     reselectNonce,
     reduceMotion,
-    look, mobile, pillarShare,
+    look, mobile, pillarShare, telling,
   ]);
 
   return { overview, cameraViewState, reselect, rememberViewState };

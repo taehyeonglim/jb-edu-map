@@ -3,9 +3,13 @@
 /** Between these zooms the land gives way to the road map while the lights stay. Any later and the terrain would be a blur. */
 export const STREET_FROM = 10.8, STREET_TO = 11.8;
 
+/** How long the lights take to come down at first, and to follow a new state later. */
+export const ARRIVE_MS = 3200, CHANGE_MS = 1100;
+/** The pace at which they do it. */
+export const soft = (t: number) => t * t * (3 - 2 * t);
+
 export const ramp = (from: number, to: number, value: number) => {
-  const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
-  return t * t * (3 - 2 * t);
+  return soft(Math.min(1, Math.max(0, (value - from) / (to - from))));
 };
 
 /** Length in pixels, seen from the side, of the pillar of the largest value. It grows a little when zooming in, never the ratios. */

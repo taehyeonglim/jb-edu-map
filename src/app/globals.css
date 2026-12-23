@@ -149,6 +149,66 @@
 .cyber-finder-none strong { display: block; color: var(--color-ink); }
 .cyber-finder footer { display: flex; flex: none; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 8px 16px; border-top: 1px solid var(--color-line); color: var(--color-ink-muted); font-size: 11px; }
 
+/* 이야기. The map keeps the whole screen; the words stand beside it, or below it on a phone. */
+.cyber-story-button { position: absolute; top: 4px; right: 140px; display: flex; align-items: center; justify-content: center; gap: 6px; padding-inline: 10px; border: 1px solid var(--color-line); color: var(--color-ink-muted); background: var(--color-paper); font-size: 13px; white-space: nowrap; }
+.cyber-story-button:hover { color: var(--color-ink); }
+.cyber-story-button svg { flex: none; width: 13px; height: 13px; fill: currentColor; }
+/* No room next to the name of the app. The finder offers it as well. */
+@media (max-width: 359px) { .cyber-story-button { display: none; } }
+.cyber-shell[data-story] :is(.cyber-command, .cyber-legend, .cyber-settings details, .deck-widget) { display: none; }
+.cyber-shell[data-story] .cyber-settings { top: 64px; }
+/* Where a table stands in for the map, it keeps clear of the words too. */
+.cyber-shell[data-story] .cyber-fallback { padding-block: 72px 66dvh; scroll-padding-block: 72px 66dvh; }
+.cyber-shell:has(.cyber-fallback) .cyber-story-column::before { background: var(--color-paper); }
+.cyber-story { --light: #ffb254; --edge: 20px; position: absolute; inset: 0; z-index: 30; pointer-events: none; color: var(--color-ink); word-break: keep-all; }
+.cyber-story button { cursor: pointer; }
+.cyber-story button:hover { box-shadow: none; }
+.cyber-story-brand { position: absolute; top: 10px; left: var(--edge); display: flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 700; }
+.cyber-story-corner { position: absolute; top: 10px; right: 12px; display: flex; gap: 6px; pointer-events: auto; }
+.cyber-story-corner button { min-height: 44px; padding-inline: 14px; border: 1px solid var(--color-line); color: var(--color-ink-muted); background: rgba(8,20,33,.72); font-size: 13px; }
+.cyber-story-corner button:hover { color: var(--color-ink); }
+.cyber-story-column { position: absolute; inset: auto 0 0; display: flex; flex-direction: column; gap: 12px; max-height: 66dvh; padding: 36px var(--edge) max(8px, env(safe-area-inset-bottom)); pointer-events: auto; }
+.cyber-story-column::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(0deg, rgba(5,13,22,.96) 72%, rgba(5,13,22,0)); pointer-events: none; }
+.cyber-story-words { flex: 0 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.cyber-story-text, .cyber-story-chart { animation: cyber-story-in .6s ease-out both; }
+@keyframes cyber-story-in { from { opacity: 0; } }
+.cyber-story h2 { font-size: 25px; font-weight: 700; line-height: 1.32; letter-spacing: -.035em; text-wrap: balance; }
+.cyber-story-number { font-variant-numeric: tabular-nums; }
+.cyber-story-text > p { margin-top: 6px; font-size: 15px; line-height: 1.6; text-wrap: pretty; }
+.cyber-story-text h2 + p { margin-top: 12px; }
+.cyber-story-chart { margin-top: 6px; font-size: 12px; }
+.cyber-story-chart .text-xs { font-size: inherit; line-height: 1.25; }
+.cyber-story-chart li { grid-template-columns: 2.4em 1fr 4.4em; }
+.cyber-story .grade-bars { margin-top: 4px; }
+.cyber-story .grade-track { height: 14px; }
+.cyber-story .grade-bar { inset-block: 3px; }
+.cyber-story .grade-mark { inset-block: 0; }
+/* The two that the sentence is about. */
+.cyber-story .grade-bars li:not(:first-child, :last-child) .grade-track { opacity: .42; }
+/* On a low screen there is only room for these two. The statistics have them all. */
+@media (max-height: 700px) { .cyber-story .grade-bars li:not(:first-child, :last-child) { display: none; } }
+.cyber-story .cyber-story-find { align-self: flex-start; min-height: 44px; margin-top: 18px; padding-inline: 22px; border: 1px solid var(--color-accent); color: var(--color-ink); background: var(--color-accent-soft); font-size: 15px; font-weight: 600; }
+.cyber-story .cyber-story-find:hover { background: #20536a; }
+.cyber-story .cyber-story-retry { min-height: 28px; font-size: inherit; color: var(--color-accent-text); text-decoration: underline; }
+.cyber-story-source { color: var(--color-ink-muted); font-size: 11px; line-height: 1.6; }
+.cyber-story-source [data-mark="pillar"]::before { content: ""; display: inline-block; width: 6px; height: 13px; margin-right: 7px; border-radius: 1px 1px 0 0; background: var(--color-warning); vertical-align: -2px; }
+.cyber-story-controls { display: flex; align-items: center; margin-left: -12px; }
+.cyber-story-controls > button { display: grid; flex: none; place-items: center; width: 44px; height: 44px; }
+.cyber-story-controls > button[aria-disabled] { opacity: .3; cursor: default; }
+.cyber-story-controls svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.cyber-story-controls svg[data-solid] { fill: currentColor; stroke: none; }
+/* Six lights on a line; they come on as the story reaches them. */
+.cyber-story-controls ol { display: grid; flex: 1; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; margin-left: 12px; }
+.cyber-story-controls li button { position: relative; display: block; width: 100%; height: 44px; }
+.cyber-story-controls li button::before, .cyber-story-controls li i { content: ""; position: absolute; top: calc(50% - 1px); left: 0; width: 100%; height: 2px; background: var(--color-line); }
+.cyber-story-controls li button::after { content: ""; position: absolute; top: calc(50% - 4px); left: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--color-line); }
+.cyber-story-controls li button:hover::after { background: var(--color-ink); }
+.cyber-story-controls li button[data-told]::before { background: var(--light); opacity: .55; }
+.cyber-story-controls li button:is([data-told], [aria-current])::after { background: var(--light); box-shadow: 0 0 12px 2px rgba(255,178,84,.55); }
+.cyber-story-controls li i { background: var(--light); transform-origin: left; animation: cyber-story-progress linear both; }
+.cyber-story-controls li i[data-whole] { animation: none; }
+@keyframes cyber-story-progress { from { transform: scaleX(0); } }
+
 .analysis-chart { min-width: 0; }
 .analysis-chart .analysis-bar-row { min-height: 42px; }
 .cyber-settings { position: absolute; right: 12px; top: var(--map-top); z-index: 25; }
@@ -213,7 +273,8 @@
   .cyber-hud button { min-width: 28px; height: 28px; padding-block: 3px; }
   .cyber-hud :where(.py-2) { padding-block: 4px; }
   .cyber-explorer-backdrop, .cyber-analysis-peek { display: none; }
-  .cyber-find-button { position: static; margin-left: auto; }
+  .cyber-story-button { position: static; margin: 0 -14px 0 auto; font-size: 11px; }
+  .cyber-find-button { position: static; }
   .cyber-find-button span, .cyber-find-button kbd { display: inline; }
   .cyber-finder { max-height: min(600px, calc(100dvh - 140px)); margin-top: min(13dvh, 120px); }
   .cyber-finder-box button kbd { display: inline; }
@@ -233,6 +294,31 @@
 }
 @media (max-width: 1023px) {
   .cyber-explorer :where(button, summary, input:not([type="checkbox"]), select) { min-height: 44px; }
+}
+@media (min-width: 1024px), (orientation: landscape) {
+  .cyber-story { --edge: clamp(20px, 2.8vw, 56px); }
+  .cyber-story-brand { top: 14px; min-height: 28px; font-size: clamp(13px, 1vw, 17px); }
+  .cyber-story-corner { top: 14px; right: 16px; }
+  .cyber-story-corner button { min-height: 32px; font-size: 12px; }
+  .cyber-shell[data-story] { --story-width: clamp(340px, 34vw, 660px); }
+  .cyber-shell[data-story] .cyber-settings { top: auto; bottom: 12px; }
+  .cyber-shell[data-story] .cyber-fallback { padding: 72px 24px 24px calc(var(--story-width) + 40px); scroll-padding-block: 72px 24px; }
+  .cyber-shell:has(.cyber-fallback) .cyber-story-column::before { right: 0; }
+  .cyber-story-column { inset: 0 auto 0 0; width: var(--story-width); max-height: none; padding: 56px 0 clamp(8px, 2.4vh, 28px) var(--edge); }
+  .cyber-story-column::before { inset: 0 -40% 0 0; background: linear-gradient(90deg, rgba(5,13,22,.95) 40%, rgba(5,13,22,0)); }
+  .cyber-story-words { flex: 1; display: flex; flex-direction: column; }
+  .cyber-story-words::before, .cyber-story-words::after { content: ""; flex: 1; }
+  .cyber-story h2 { font-size: clamp(22px, min(2.9vw, 5.4vh), 62px); line-height: 1.26; }
+  .cyber-story-text > p { font-size: clamp(14px, min(1.2vw, 2.3vh), 23px); line-height: 1.65; }
+  .cyber-story-text h2 + p { margin-top: clamp(10px, 2.4vh, 28px); }
+  .cyber-story-chart { margin-top: clamp(6px, 1.6vh, 18px); font-size: clamp(12px, min(.95vw, 1.8vh), 18px); }
+  .cyber-story .grade-track { height: clamp(13px, 2.6vh, 26px); }
+  .cyber-story .grade-bar { inset-block: 24%; }
+  .cyber-story .grade-mark { inset-block: 6%; }
+  .cyber-story-source { font-size: clamp(11px, .8vw, 14px); }
+}
+@media (orientation: landscape) and (max-height: 480px) {
+  .cyber-story-column { gap: 4px; padding-top: 48px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .cyber-shell { --control-duration: 0ms; }

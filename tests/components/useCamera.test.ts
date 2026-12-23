@@ -30,10 +30,13 @@ const phoneOf = (width: number, height: number): HudLayout => ({
 });
 const SCHOOL = (JSON.parse(readFileSync("public/data/schools.json", "utf8")).schools as School[]).find((school) => school.name === "전주초등학교")!;
 
+/** The flat map with nothing chosen. */
+const PLAIN = { regions: REGIONS, selectedCode: null, reduceMotion: false, look: "city", mobile: false } as const;
+
 function setup(layout: HudLayout | null, selectedCode: string | null = null) {
   return renderHook(
     (props: { layout: HudLayout | null; selectedCode: string | null }) =>
-      useCamera(props.layout, REGIONS, props.selectedCode, false),
+      useCamera({ ...PLAIN, layout: props.layout, selectedCode: props.selectedCode }),
     { initialProps: { layout, selectedCode } },
   );
 }
@@ -81,6 +84,19 @@ describe("useCamera", () => {
     expect(result.current.cameraViewState).toBe(before);
   });
 
+  it("사용자가 확대한 배율은 휴대폰 배치가 PC 배치로 바뀌는 동안에도 남는다", () => {
+    const { result, rerender } = renderHook(
+      ({ layout, mobile }: { layout: ReturnType<typeof layoutOf>; mobile: boolean }) => useCamera({ ...PLAIN, layout, mobile, selectedCode: "52110" }),
+      { initialProps: { layout: phoneOf(390, 844), mobile: true } },
+    );
+    const zoom = result.current.cameraViewState!.zoom + 1;
+    act(() => result.current.rememberViewState({ ...result.current.cameraViewState!, zoom }));
+    // The media query answers first, the new size of the map comes after it.
+    rerender({ layout: phoneOf(390, 844), mobile: false });
+    rerender({ layout: layoutOf(1440, 900), mobile: false });
+    expect(result.current.cameraViewState!.zoom).toBe(zoom);
+  });
+
   it("시군을 고른 뒤 전체보기를 눌렀으면 창 크기가 바뀔 때 시군이 아니라 전체를 맞춘다", () => {
     const { result, rerender } = setup(layoutOf(1440, 900));
     rerender({ layout: layoutOf(1440, 900), selectedCode: "52110" });
@@ -94,7 +110,7 @@ describe("useCamera", () => {
     const layout = layoutOf(1440, 900);
     const { result, rerender } = renderHook(
       ({ code, school, flight }: { code: string | null; school: School | null; flight: number }) =>
-        useCamera(layout, REGIONS, code, false, school, flight),
+        useCamera({ ...PLAIN, layout, selectedCode: code, selectedSchool: school, flight }),
       { initialProps: { code: null, school: null, flight: 0 } as { code: string | null; school: School | null; flight: number } },
     );
     const away = { longitude: 127.3, latitude: 35.6, zoom: 10 };
@@ -122,6 +138,67 @@ describe("useCamera", () => {
     expect(result.current.cameraViewState).toBe(school);
   });
 
+  describe("이야기", () => {
+    /** With the story open only its text is in the way, on the left. */
+    const stage = { ...layoutOf(1440, 900, { top: 12, left: 480 }), legend: null };
+    const open = () => {
+      const rendered = renderHook((props: { layout: HudLayout; telling: boolean; flight: number }) => useCamera({ ...PLAIN, ...props }), {
+        initialProps: { layout: layoutOf(1440, 900), telling: false, flight: 0 },
+      });
+      act(() => { window.dispatchEvent(new Event("pointerdown")); }); // the button that opens it
+      rendered.rerender({ layout: layoutOf(1440, 900), telling: true, flight: 1 });
+      return rendered;
+    };
+    /** What deck.gl reports while the map flies by itself, and while a hand drags it. */
+    const midway = { longitude: 127.1, latitude: 35.7, zoom: 8.4 };
+
+    it("날아가는 중에 자리가 바뀌어도 새 자리에 맞춘다", () => {
+      const { result, rerender } = open();
+      act(() => result.current.rememberViewState(midway, false));
+      rerender({ layout: stage, telling: true, flight: 1 });
+      expect(place(result.current.cameraViewState)).toEqual(place(result.current.overview));
+      expect(result.current.cameraViewState!.transitionDuration).toBeGreaterThan(1500);
+    });
+
+    it("사용자가 지도를 옮겼으면 자리가 바뀌어도 따라가지 않고, 다음 장면에서는 다시 난다", () => {
+      const { result, rerender } = open();
+      rerender({ layout: stage, telling: true, flight: 1 });
+      const before = result.current.cameraViewState;
+      expect(place(before)).toEqual(place(result.current.overview));
+      act(() => result.current.rememberViewState(midway));
+      rerender({ layout: { ...stage, insets: { ...stage.insets, left: 520 } }, telling: true, flight: 1 });
+      expect(result.current.cameraViewState).toBe(before);
+      rerender({ layout: stage, telling: true, flight: 2 });
+      expect(place(result.current.cameraViewState)).toEqual(place(result.current.overview));
+    });
+
+    it.each([
+      ["휴대폰", { ...phoneOf(390, 844), insets: { top: 66, right: 12, bottom: 354, left: 12 }, legend: null, peek: null, headroom: 90 }, true],
+      ["데스크톱", { ...stage, insets: { ...stage.insets, top: 58 }, headroom: 60 }, false],
+    ])("%s에서 학교는 카드 자리를 남기지 않고 기둥을 다 보여준다", (_, layout, mobile) => {
+      const { result } = renderHook(() => useCamera({ ...PLAIN, layout, selectedSchool: SCHOOL, look: "world", mobile, pillarShare: () => 0.9, telling: true }));
+      const { foot, top } = pillarOnScreen(new WebMercatorViewport({ ...layout.size, ...result.current.cameraViewState! }), { lng: SCHOOL.lng!, lat: SCHOOL.lat! }, 0.9);
+      const floor = layout.size.height - layout.insets.bottom;
+      expect(top[1]).toBeGreaterThan(0);
+      expect(foot[1]).toBeLessThan(floor - 40); // its name stands below it
+      expect(Math.abs(top[1] - layout.insets.top - (floor - foot[1]))).toBeLessThan(60);
+    });
+
+    it("닫으면 돌아온 HUD에 한 번 맞추고, 그 뒤로는 평소처럼 패널을 열어도 그대로 둔다", () => {
+      const { result, rerender } = open();
+      rerender({ layout: stage, telling: true, flight: 1 });
+      const told = place(result.current.cameraViewState);
+      expect(told).toEqual(place(result.current.overview));
+      rerender({ layout: stage, telling: false, flight: 1 });
+      expect(place(result.current.cameraViewState)).toEqual(told);
+      rerender({ layout: layoutOf(1440, 900), telling: false, flight: 1 });
+      expect(place(result.current.cameraViewState)).toEqual(place(result.current.overview));
+      const back = result.current.cameraViewState;
+      rerender({ layout: layoutOf(1440, 900, { left: 404 }), telling: false, flight: 1 });
+      expect(result.current.cameraViewState).toBe(back);
+    });
+  });
+
   it("시군으로 확대한 화면에서도 휴대폰의 최소 줌은 전체보기까지 축소할 수 있다", () => {
     const phone: HudLayout = {
       size: { width: 390, height: 844 },
@@ -136,7 +213,7 @@ describe("useCamera", () => {
 
   it("작은 휴대폰(375×553)에서도 요약 막대가 전북을 가리지 않는다", () => {
     const phone = phoneOf(375, 553);
-    const { result } = renderHook(() => useCamera(phone, REGIONS, null, false, null, 0, "flat", true));
+    const { result } = renderHook(() => useCamera({ ...PLAIN, layout: phone, look: "flat", mobile: true }));
     const viewport = new WebMercatorViewport({ ...phone.size, ...result.current.cameraViewState! });
     const lowest = Math.max(...REGIONS.features.flatMap(({ geometry }) =>
       (geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates)
@@ -148,7 +225,7 @@ describe("useCamera", () => {
     ["휴대폰", phoneOf(390, 844), true, 440],
     ["데스크톱", layoutOf(1440, 900, { bottom: 84 }), false, 320],
   ])("학교를 고르면 %s에서도 학교 카드가 들어갈 자리를 위에 남긴다", (_, layout, mobile, room) => {
-    const { result } = renderHook(() => useCamera(layout, REGIONS, null, false, SCHOOL, 0, "city", mobile));
+    const { result } = renderHook(() => useCamera({ ...PLAIN, layout, selectedSchool: SCHOOL, mobile }));
     const [, y] = new WebMercatorViewport({ ...layout.size, ...result.current.cameraViewState! }).project([SCHOOL.lng!, SCHOOL.lat!]);
     expect(y - layout.insets.top).toBeGreaterThan(room);
     // Still clear of whatever stays along the bottom.
@@ -158,7 +235,7 @@ describe("useCamera", () => {
   describe("휴대폰에서 기둥이 선 학교를 고르면", () => {
     const phone = { ...phoneOf(390, 844), headroom: 90 };
     const pillarOf = (share: number) => {
-      const { result } = renderHook(() => useCamera(phone, REGIONS, null, false, SCHOOL, 0, "world", true, () => share));
+      const { result } = renderHook(() => useCamera({ ...PLAIN, layout: phone, selectedSchool: SCHOOL, look: "world", mobile: true, pillarShare: () => share }));
       const { foot, top } = pillarOnScreen(new WebMercatorViewport({ ...phone.size, ...result.current.cameraViewState! }), { lng: SCHOOL.lng!, lat: SCHOOL.lat! }, share);
       return { top: top[1] - phone.insets.top, length: foot[1] - top[1], below: phone.size.height - phone.insets.bottom - foot[1] };
     };

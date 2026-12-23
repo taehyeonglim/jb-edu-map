@@ -21,6 +21,7 @@ export interface TopBarProps {
   indicatorId: string;
   onExploreIssues?: () => void;
   onFind?: () => void;
+  onStory?: () => void;
   /** null while DataProvider is loading/erroring — IndicatorMenu and KpiTiles show skeletons in that case. */
   bundle: DataBundle | null;
 }
@@ -41,14 +42,18 @@ const useFindKeys = () => useSyncExternalStore(never, () => (/Mac|iPhone|iPad/.t
  * in DOM order in the same stacking context and would otherwise paint over
  * an unstacked header).
  */
-export default function TopBar({ bundle, onExploreIssues, onFind }: TopBarProps) {
+export default function TopBar({ bundle, onExploreIssues, onFind, onStory }: TopBarProps) {
   const findKeys = useFindKeys();
   const commandRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const header = commandRef.current;
     const shell = header?.closest<HTMLElement>(".cyber-shell");
     if (!header || !shell) return;
-    const measure = () => shell.style.setProperty("--map-top", `${Math.ceil(header.getBoundingClientRect().height) + 8}px`);
+    const measure = () => {
+      // 0 while the story hides it; what hangs below it stays where it was.
+      const { height } = header.getBoundingClientRect();
+      if (height) shell.style.setProperty("--map-top", `${Math.ceil(height) + 8}px`);
+    };
     measure();
     if (typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
@@ -80,6 +85,12 @@ export default function TopBar({ bundle, onExploreIssues, onFind }: TopBarProps)
         <MapTopicMenu series={bundle.series} onExploreIssues={onExploreIssues} />
       ) : (
         <SkeletonBar className="h-7 w-56" />
+      )}
+      {bundle && onStory && (
+        <button type="button" className="cyber-story-button" aria-label="이야기로 보기" onClick={onStory}>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11L13.5 8z" /></svg>
+          이야기
+        </button>
       )}
       {bundle && onFind && (
         <button type="button" className="cyber-find-button" aria-label="찾기" aria-keyshortcuts="Meta+K Control+K" onClick={onFind} onPointerEnter={prepareFinder} onFocus={prepareFinder}>

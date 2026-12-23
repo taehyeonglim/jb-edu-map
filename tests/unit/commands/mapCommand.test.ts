@@ -8,7 +8,7 @@ const IKSAN = "52140";
 
 const start: MapState = {
   q: "", schoolLevel: "all", indicator: "students_total", year: null, region: null, view: "schools",
-  issue: null, issueMetric: null, compareRegion: null, issueLevel: "elem", zeroEntrants: "off", school: null, scene: "city",
+  issue: null, issueMetric: null, compareRegion: null, issueLevel: "elem", zeroEntrants: "off", school: null, scene: "city", story: null,
 };
 const context: CommandContext = { latestYear: 2026, yearly: (id) => id !== "closed_schools" };
 const at = (now: Partial<MapState>): MapState => ({ ...start, ...now });
@@ -38,6 +38,17 @@ describe("commandQuery", () => {
     expect(after({ issue: "special-education", issueMetric: "libraries" }, { q: "중앙" }))
       .toEqual(at({ issue: "special-education", issueMetric: "special-classes", view: "issues" }));
     expect(after({ issue: "special-education", issueMetric: "special-students" }).issueMetric).toBe("special-students");
+  });
+
+  it("ends the story with anything that is not a part of it", () => {
+    expect(after({ story: 2, region: JEONJU })).toEqual(at({ story: 2, region: JEONJU }));
+    expect(after({ story: 3 }, { story: 2, region: JEONJU })).toEqual(at({ story: 3, region: JEONJU }));
+    expect(after({ region: GUNSAN }, { story: 2, region: JEONJU })).toEqual(at({ region: GUNSAN }));
+    expect(after({ region: JEONJU }, { story: 2, region: JEONJU })).toEqual(at({ region: JEONJU }));
+  });
+
+  it("can take away everything that hides or marks some of the schools", () => {
+    expect(after({ indicator: "teachers_total", unfiltered: true }, { q: "중앙", schoolLevel: "mid", zeroEntrants: "on" })).toEqual(at({ indicator: "teachers_total" }));
   });
 
   it("never compares a 시군 with itself or with nothing", () => {

@@ -11,7 +11,7 @@
  */
 "use client";
 
-import { parseAsInteger, parseAsString, parseAsStringLiteral, throttle, useQueryStates } from "nuqs";
+import { parseAsInteger, parseAsNumberLiteral, parseAsString, parseAsStringLiteral, throttle, useQueryStates } from "nuqs";
 import { commandQuery, type MapCommand } from "../commands/mapCommand";
 import type { SchoolFilters } from "../schools/filter";
 import { afterFilterUpdate, trackFilterUpdate } from "./filterHistory";
@@ -59,9 +59,11 @@ export const mapQueryParsers = {
 };
 
 export const sceneParser = parseAsStringLiteral(["city", "flat"] as const);
+/** The scene of 이야기 that is open; absent while the map is not telling anything. */
+export const storyParser = parseAsNumberLiteral([1, 2, 3, 4, 5, 6] as const);
 
 /** Every key a map command may change. One hook writes them together, so that a single Back takes a command back. */
-export const commandParsers = { ...mapQueryParsers, school: parseAsString, scene: sceneParser };
+export const commandParsers = { ...mapQueryParsers, school: parseAsString, scene: sceneParser, story: storyParser };
 
 export interface MapQuery {
   search: string;
@@ -116,7 +118,7 @@ export function useMapQuery(): MapQuery {
   const definition = issueById(issue);
   // No survey, school or scene is named here, so nothing has to be known about them.
   const withAnalysis = (command: MapCommand) =>
-    commandQuery(command, { ...state, school: null, scene: null }, { latestYear: 0, yearly: () => true }, true);
+    commandQuery(command, { ...state, school: null, scene: null, story: null }, { latestYear: 0, yearly: () => true }, true);
   return {
     search: q,
     schoolLevel,
