@@ -1,5 +1,10 @@
-/** What the panel of 지도에게 묻기 and its server say to each other. Types only: the data, zod and the SDK stay on the server. */
+/** What the panel of 지도에게 묻기 and its server say to each other. The data, zod and the SDK stay on the server, so nothing here may import them. */
 import type { MapCommand } from "../commands/mapCommand";
+
+/** In characters. */
+export const LONGEST_QUESTION = 300, LONGEST_ANSWER = 400;
+/** How many earlier questions go along with a new one. */
+export const REMEMBERED = 3;
 
 /** Whose numbers a row holds, as a command for the map. A region of null is the whole province. */
 export type Place = { region: string | null } | { school: string };
@@ -25,8 +30,8 @@ export interface AnswerPart {
   spot?: Spot;
 }
 
-/** Why there is no answer. */
-export type AskFailure = "unproven" | "refused" | "busy" | "limit" | "late" | "broken";
+/** Why there is no answer. "limit" is about the visitor, "spent" about the month. */
+export type AskFailure = "unproven" | "refused" | "busy" | "limit" | "spent" | "late" | "broken";
 
 export type AskEvent =
   /** Something is about to take a while: choosing what to look up, reading it and writing, writing once more after the check. */

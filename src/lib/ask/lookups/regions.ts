@@ -13,7 +13,7 @@ import type { Cell, Column, Lookup, Row } from "../table";
 import { amount, changeOf, difference, fileSource, on, people, percent, rate, rateOf, survey } from "./cells";
 import { FIRST, GRADE_NAMES, indicatorOf, LATEST, levelOf, PROVINCE, REGION_CODES, regionCode, SPAN, YEARS } from "./words";
 
-const isYearly = ({ id }: IndicatorDef) => id in BUNDLE.series;
+export const isYearly = ({ id }: IndicatorDef) => id in BUNDLE.series;
 const onlyOnce = ({ id }: IndicatorDef) => `${on(BUNDLE.indicators[id].referenceDate)} 값만 있습니다.`;
 
 const total = (schools: readonly School[], field: "students" | "classes" | "teachers") => schools.reduce((sum, school) => sum + (school[field] ?? 0), 0);

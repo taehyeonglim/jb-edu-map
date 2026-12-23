@@ -15,6 +15,11 @@ export const SCHOOLS = findItems(BUNDLE, HISTORY).flatMap((item) => {
   return school ? [{ ...item, school, home: homes.get(school)!, names: new Set([item.name, ...(item.also ?? [])].flatMap((name) => [squeezed(name), shortName(squeezed(name))])) }] : [];
 });
 export const homeOf = (school: string) => homes.get(school);
+/** Those with exactly this name, in full or shortened: the one that has it now in full, or else all that have it in some way. */
+export function schoolsNamed(name: string) {
+  const wanted = squeezed(name), known = SCHOOLS.filter(({ names }) => names.has(wanted)), now = known.filter((school) => squeezed(school.name) === wanted);
+  return now.length ? now : known;
+}
 
 const { shortName: PROVINCE, name: PROVINCE_NAME } = ACTIVE_PROFILE.province;
 const NAMES = new Map<string, string[]>([PROVINCE, PROVINCE_NAME, "전라북도"].map((name) => [name, [PROVINCE_CODE]]));

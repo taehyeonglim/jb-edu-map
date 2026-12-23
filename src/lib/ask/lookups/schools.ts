@@ -13,7 +13,7 @@ import { SCHOOL_LEVEL_NAMES } from "../../schoolVisuals";
 import { schoolPath } from "../../sheet/paths";
 import { schoolSheet } from "../../sheet/school";
 import { BUNDLE, HISTORY, QUESTIONS } from "../data";
-import { SCHOOLS, squeezed } from "../names";
+import { SCHOOLS, schoolsNamed } from "../names";
 import type { Cell, Column, Lookup, Row } from "../table";
 import { changeOf, people, rate, rateOf, sign, survey, words } from "./cells";
 import { inOrder, yearColumns, type Order } from "./regions";
@@ -40,9 +40,13 @@ function cellOf(measure: Measure, value: number | null, change = false): Cell | 
   return { text: `${change ? sign(value, size) : ""}${size}${unit}`, value, ...(!digits && !change && { counts: true }) };
 }
 
-export function listSchools({ metric, order, limit = 10, at_least = -Infinity, at_most = Infinity, region, level, year = LATEST }: {
+/** The whole province is no 시군 to look in. */
+const oneRegion = (region?: string) => (region === PROVINCE ? undefined : region);
+
+export function listSchools({ metric, order, limit = 10, at_least = -Infinity, at_most = Infinity, region: place, level, year = LATEST }: {
   metric: (typeof SCHOOL_METRICS)[number]; order: Order; limit?: number; at_least?: number; at_most?: number; region?: string; level?: string; year?: number;
 }): Lookup {
+  const region = oneRegion(place);
   const inPercent = metric === "학생 변화율", changes = inPercent || metric === "학생 변화", measure: Measure = changes ? "학생" : metric as Measure;
   const at = YEARS.indexOf(year), code = region && regionCode(region), kind = level && levelOf(level);
   const fitting = schoolsForYear(BUNDLE.schools.schools, HISTORY, year)
@@ -81,10 +85,9 @@ export function listSchools({ metric, order, limit = 10, at_least = -Infinity, a
   };
 }
 
-export function findSchool({ name, region }: { name: string; region?: string }): Lookup {
-  const typed = name.trim(), code = region && regionCode(region);
-  const here = SCHOOLS.filter(({ home }) => !code || home === code);
-  const exact = here.filter(({ names }) => names.has(squeezed(typed)));
+export function findSchool({ name, region: place }: { name: string; region?: string }): Lookup {
+  const region = oneRegion(place), typed = name.trim(), code = region && regionCode(region);
+  const exact = schoolsNamed(typed).filter(({ home }) => !code || home === code), here = SCHOOLS.filter(({ home }) => !code || home === code);
   const [group] = exact.length ? [] : search(here, typed);
   const found = exact.length ? exact : (group?.items ?? []) as typeof SCHOOLS;
   if (!found.length) throw new Error(`‘${typed}’ 학교를 ${region ?? PROVINCE}에서 찾지 못했습니다. 줄임말이면 정식 이름으로 한 번 더 찾아보세요.`);

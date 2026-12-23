@@ -141,6 +141,11 @@ describe("schools in a row", () => {
     expect([...lines(jeonju), jeonju.notes[0]]).toEqual(["전주미산초등학교 23명", "전주대성초등학교 33명", "조건에 맞는 학교는 75곳이고, 학생은 모두 30,788명입니다."]);
   });
 
+  it("takes the whole province as a place like any other", () => {
+    const search = { metric: "학생", order: "largest_first", limit: 3 } as const;
+    expect(listSchools({ ...search, region: "전북" })).toEqual(listSchools(search));
+  });
+
   it("finds the schools that changed most, among those in both surveys", () => {
     const fell = listSchools({ metric: "학생 변화", order: "smallest_first", limit: 2 });
     expect([fell.title, ...names(fell)]).toEqual(["전북 학교 가운데 학생이 많이 줄어든 순서, 2022년과 2026년", "지역", "2022년", "2026년", "변화", "변화율"]);
@@ -183,6 +188,14 @@ describe("one school", () => {
     // One that fits is the one.
     expect(findSchool({ name: "중앙초", region: "군산시" }).title).toBe("군산중앙초등학교, 2022~2026년");
     expect(() => findSchool({ name: "없는학교이름" })).toThrow("찾지 못했습니다");
+    // The earlier name of 고창부안초 as well. Its present name in full means the one that still has it.
+    expect(findSchool({ name: "부안초" }).rows.map(({ name }) => name).sort()).toEqual(["고창부안초등학교", "부안초등학교"]);
+    expect(findSchool({ name: "부안초등학교" }).title).toBe("부안초등학교, 2022~2026년");
+    expect(findSchool({ name: "부안초등학교", region: "고창군" }).title).toBe("고창부안초등학교, 2022~2026년");
+  });
+
+  it("is looked for everywhere when the place is the whole province", () => {
+    expect(findSchool({ name: "전주초", region: "전북" }).title).toBe("전주초등학교, 2022~2026년");
   });
 
   it("keeps the number of children with special needs of one school to itself", () => {

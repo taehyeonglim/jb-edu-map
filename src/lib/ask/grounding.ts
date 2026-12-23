@@ -14,9 +14,7 @@ import { FIRST, GRADE_NAMES, LATEST, PROVINCE, YEARS } from "./lookups/words";
 import { homeOf, namesIn, SCHOOLS } from "./names";
 import { blank, numbersIn, type Kind, type Mention } from "./numbers";
 import type { Lookup } from "./table";
-import type { AnswerPart, Spot } from "./types";
-
-const LONGEST = 400;
+import { LONGEST_ANSWER, type AnswerPart, type Spot } from "./types";
 
 type Category = "region" | "school" | "grade";
 /** Places, schools and grades: those a number belongs to, or those a sentence has next to it. */
@@ -182,7 +180,7 @@ function knownNames(tables: ReadonlyMap<string, Lookup>, question: string): Read
 export function ground(answer: string, tables: ReadonlyMap<string, Lookup>, question: string): { parts: AnswerPart[] } | { problems: string[] } {
   const text = tidy(answer);
   if (!text) return { problems: ["답이 비어 있습니다."] };
-  if (text.length > LONGEST) return { problems: ["답이 너무 깁니다. 세 문장 안으로 줄이세요."] };
+  if (text.length > LONGEST_ANSWER) return { problems: ["답이 너무 깁니다. 세 문장 안으로 줄이세요."] };
 
   const problems: string[] = [], links = quotes(text, tables), read = links.reduce(hide, text);
   const facts = [...ALWAYS, ...[...tables].flatMap(([id, lookup]) => factsOf(id, lookup))], asked = numbersIn(question).map(loose);
