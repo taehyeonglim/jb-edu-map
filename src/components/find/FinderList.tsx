@@ -21,10 +21,12 @@ export interface FinderListProps {
   /** False while the map shows something that has no other survey. */
   yearly: boolean;
   onChoose: (item: FindItem) => void;
+  /** Hands what has been typed over to 지도에게 묻기, where that exists. */
+  onAsk?: (question: string) => void;
   onClose: () => void;
 }
 
-export default function FinderList({ latest, history, actions, yearly, onChoose, onClose }: FinderListProps) {
+export default function FinderList({ latest, history, actions, yearly, onChoose, onAsk, onClose }: FinderListProps) {
   const [query, setQuery] = useState("");
   const items = useMemo(() => [...findItems(latest, history).filter(({ kind }) => yearly || kind !== "year"), ...actions], [latest, history, actions, yearly]);
   const typed = query.trim() !== "";
@@ -56,6 +58,14 @@ export default function FinderList({ latest, history, actions, yearly, onChoose,
         ))}
         {!groups.length && (
           <p className="cyber-finder-none"><strong>‘{query.trim()}’{/[가-힣]$/.test(query.trim()) ? josa.pick(query.trim(), "을/를") : "을(를)"} 찾지 못했습니다.</strong> 학교, 시군, 지표 이름의 일부나 초성으로 찾아보세요.</p>
+        )}
+        {onAsk && typed && (
+          <Command.Group heading="지도에게 묻기">
+            <Command.Item value="ask" onSelect={() => onAsk(query.trim())}>
+              <strong>{query.trim()}</strong>
+              <span className="cyber-finder-detail">묻기 창에 옮겨 적기</span>
+            </Command.Item>
+          </Command.Group>
         )}
       </Command.List>
       <footer>

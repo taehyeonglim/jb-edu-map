@@ -6,6 +6,9 @@ import { defineConfig, devices } from "@playwright/test";
 // (`reuseExistingServer` below). Everything port-related derives from this.
 const PORT = Number(process.env.PW_PORT ?? 3000);
 const BASE_URL = `http://localhost:${PORT}`;
+/** A stand-in for Claude, so that 지도에게 묻기 can be tested without a key and without paying for it. */
+const CLAUDE_PORT = PORT + 500;
+const CLAUDE_URL = `http://127.0.0.1:${CLAUDE_PORT}`;
 
 export default defineConfig({
   testDir: "e2e",
@@ -85,43 +88,54 @@ export default defineConfig({
     trace: process.env.CI ? "on-first-retry" : undefined,
     screenshot: process.env.CI ? "only-on-failure" : undefined,
   },
-  webServer: {
-    // CI runs the production build (matches what actually ships; also
-    // avoids a cold Turbopack dev-server compile racing the test timeout —
-    // see `timeout` below) via `npm run build && npm run start`; local runs
-    // keep using `next dev` for fast iteration. Task 6, Section E
-    // (orchestrator ruling): this supersedes Section D.1's literal
-    // "`npm run build && npm run start &` then `CI=1 npm run e2e`" — using
-    // Playwright's own `webServer` for both local and CI keeps exactly one
-    // server-lifecycle mechanism instead of two.
-    command: process.env.CI ? `npm run build && npm run start -- -p ${PORT}` : `npm run dev -- -p ${PORT}`,
-    url: BASE_URL,
-    // Task C — if a dev server started WITHOUT NEXT_PUBLIC_VWORLD_KEY set
-    // (e.g. a stale `npm run dev` left running from before this env var
-    // existed, or one started by hand) is reused here instead of a fresh
-    // one, the 배경 지도 segmented control/layer never appear (see
-    // DeckMap.tsx's `VWORLD_KEY` gate) and e2e/basemap.spec.ts fails
-    // outright — restart your local dev server if this happens.
-    reuseExistingServer: !process.env.CI,
-    // 120s (up from Playwright's 60s default): `next dev`'s first Turbopack
-    // compile of this page (deck.gl + widgets + the whole indicator
-    // registry) can exceed 60s cold, especially under CI/shared-runner CPU
-    // contention — see task-6-brief.md, Section E.
-    timeout: 120_000,
-    // NEXT_PUBLIC_* vars are inlined into the client bundle at compile time,
-    // so this only takes effect for a server Next itself starts/compiles —
-    // see DeckMap.tsx's window.__jbmap bridge (e2e/select-region.spec.ts's
-    // canvas-click coverage). package.json must not be modified (task
-    // brief), so this is set here rather than via an npm script.
-    //
-    // NEXT_PUBLIC_VWORLD_KEY (Task C) — an arbitrary non-empty placeholder,
-    // NOT the real `.env.local` key: e2e never calls the real VWorld API at
-    // all (e2e/fixtures.ts routes every `api.vworld.kr` request to a stubbed
-    // 1x1 PNG), it only needs a truthy value so DeckMap's `VWORLD_KEY` gate
-    // renders the "배경 지도" segmented control (끄기 · 위성 · 일반, default
-    // 위성) and constructs the TileLayer.
-    env: { NEXT_PUBLIC_E2E: "1", NEXT_PUBLIC_VWORLD_KEY: process.env.LIVE_BUILDINGS === "1" ? process.env.NEXT_PUBLIC_VWORLD_KEY ?? "" : "e2e-test" },
-  },
+  webServer: [
+    {
+      // CI runs the production build (matches what actually ships; also
+      // avoids a cold Turbopack dev-server compile racing the test timeout —
+      // see `timeout` below) via `npm run build && npm run start`; local runs
+      // keep using `next dev` for fast iteration. Task 6, Section E
+      // (orchestrator ruling): this supersedes Section D.1's literal
+      // "`npm run build && npm run start &` then `CI=1 npm run e2e`" — using
+      // Playwright's own `webServer` for both local and CI keeps exactly one
+      // server-lifecycle mechanism instead of two.
+      command: process.env.CI ? `npm run build && npm run start -- -p ${PORT}` : `npm run dev -- -p ${PORT}`,
+      url: BASE_URL,
+      // Task C — if a dev server started WITHOUT NEXT_PUBLIC_VWORLD_KEY set
+      // (e.g. a stale `npm run dev` left running from before this env var
+      // existed, or one started by hand) is reused here instead of a fresh
+      // one, the 배경 지도 segmented control/layer never appear (see
+      // DeckMap.tsx's `VWORLD_KEY` gate) and e2e/basemap.spec.ts fails
+      // outright — restart your local dev server if this happens.
+      reuseExistingServer: !process.env.CI,
+      // 120s (up from Playwright's 60s default): `next dev`'s first Turbopack
+      // compile of this page (deck.gl + widgets + the whole indicator
+      // registry) can exceed 60s cold, especially under CI/shared-runner CPU
+      // contention — see task-6-brief.md, Section E.
+      timeout: 120_000,
+      // NEXT_PUBLIC_* vars are inlined into the client bundle at compile time,
+      // so this only takes effect for a server Next itself starts/compiles —
+      // see DeckMap.tsx's window.__jbmap bridge (e2e/select-region.spec.ts's
+      // canvas-click coverage). package.json must not be modified (task
+      // brief), so this is set here rather than via an npm script.
+      //
+      // NEXT_PUBLIC_VWORLD_KEY (Task C) — an arbitrary non-empty placeholder,
+      // NOT the real `.env.local` key: e2e never calls the real VWorld API at
+      // all (e2e/fixtures.ts routes every `api.vworld.kr` request to a stubbed
+      // 1x1 PNG), it only needs a truthy value so DeckMap's `VWORLD_KEY` gate
+      // renders the "배경 지도" segmented control (끄기 · 위성 · 일반, default
+      // 위성) and constructs the TileLayer.
+      //
+      // ANTHROPIC_* — a made-up key and the stand-in below. Both win over a real
+      // key in the shell or in `.env.local`, so no test can cost anything.
+      env: {
+        NEXT_PUBLIC_E2E: "1",
+        NEXT_PUBLIC_VWORLD_KEY: process.env.LIVE_BUILDINGS === "1" ? process.env.NEXT_PUBLIC_VWORLD_KEY ?? "" : "e2e-test",
+        ANTHROPIC_API_KEY: "e2e-test",
+        ANTHROPIC_BASE_URL: CLAUDE_URL,
+      },
+    },
+    { command: `node e2e/fake-claude.mjs ${CLAUDE_PORT}`, url: CLAUDE_URL, reuseExistingServer: !process.env.CI },
+  ],
   projects: [
     {
       name: "chromium",

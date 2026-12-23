@@ -7,7 +7,7 @@ export interface MapInsets { top: number; right: number; bottom: number; left: n
 /** One measurement pass: the canvas size and what covers it always belong together. */
 export interface HudLayout {
   size: { width: number; height: number };
-  /** Full-width header, full-height side panel, the years along the bottom, and the words of 이야기. */
+  /** Full-width header, full-height side panel, the years along the bottom, the words of 이야기, and 지도에게 묻기. */
   insets: MapInsets;
   /** A corner card, not a bottom bar: the camera decides whether to go beside or above it. */
   legend: HudRect | null;
@@ -49,8 +49,8 @@ export function useHudLayout(container: RefObject<HTMLElement | null>) {
         if (element.dataset.mapObstacle === "header") insets.top = bottom + 12;
         if (element.dataset.mapObstacle === "panel" && bounds.width >= 1024) insets.left = right + 12;
         if (element.dataset.mapObstacle === "timeline") insets.bottom = bounds.height - top + 12;
-        // The words of 이야기 stand beside the map, or below it over the full width.
-        if (element.dataset.mapObstacle === "story") Object.assign(insets, right < bounds.width ? { left: right + 12 } : { bottom: bounds.height - top + 12 });
+        // The words of 이야기 and the answers of 지도에게 묻기 stand beside the map, or below it over the full width.
+        if (["story", "ask"].includes(element.dataset.mapObstacle ?? "")) Object.assign(insets, box.width < bounds.width * 0.7 ? { left: right + 12 } : { bottom: bounds.height - top + 12 });
         if (element.dataset.mapObstacle === "legend") legend = box;
         if (element.dataset.mapObstacle === "analysis-peek") peek = box;
       });

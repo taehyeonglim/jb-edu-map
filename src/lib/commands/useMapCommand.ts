@@ -15,6 +15,8 @@ export interface CommandOptions {
   analysis?: boolean;
   /** "replace" for the steps of something that is one place as a whole, such as a story. */
   history?: "push" | "replace";
+  /** Changes nothing but the map: panels and the keyboard focus stay where they are. */
+  mapOnly?: boolean;
 }
 export type RunCommand = (command: MapCommand, options?: CommandOptions) => void;
 
@@ -29,7 +31,7 @@ export function useMapCommand({ latest, history, issueSchools, arrive }: {
   history: SchoolHistoryFile | null;
   /** The schools of the education question on the map. */
   issueSchools: readonly School[] | null;
-  arrive: (command: MapCommand) => void;
+  arrive: (command: MapCommand, mapOnly: boolean) => void;
 }): RunCommand {
   const [, setQuery] = useQueryStates(commandParsers, { shallow: true });
   const { manifest, schools } = latest;
@@ -46,7 +48,7 @@ export function useMapCommand({ latest, history, issueSchools, arrive }: {
     };
   };
 
-  return (command, { analysis = false, history: entry = "push" } = {}) => afterFilterUpdate(() => {
+  return (command, { analysis = false, history: entry = "push", mapOnly = false } = {}) => afterFilterUpdate(() => {
     const context: CommandContext = {
       latestYear: manifest.latestYear,
       yearly: (indicator) => (manifest.indicators[indicator]?.years.length ?? 0) > 1,
@@ -58,6 +60,6 @@ export function useMapCommand({ latest, history, issueSchools, arrive }: {
       { history: entry, limitUrlUpdates: throttle(0) },
     );
     if (analysis) window.dispatchEvent(new Event(ANALYSIS_REQUEST_EVENT));
-    arrive(command);
+    arrive(command, mapOnly);
   });
 }

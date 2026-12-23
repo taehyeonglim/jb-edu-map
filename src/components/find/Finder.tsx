@@ -11,7 +11,7 @@ const FinderList = lazy(loadList);
 export const prepareFinder = () => { void loadList(); };
 
 /** ⌘K: goes to a school, a 시군, a metric, a question or a survey by name. */
-export default function Finder({ open, onOpenChange, onChoose, ...list }: Omit<FinderListProps, "onClose"> & { open: boolean; onOpenChange: (open: boolean) => void }) {
+export default function Finder({ open, onOpenChange, onChoose, onAsk, ...list }: Omit<FinderListProps, "onClose"> & { open: boolean; onOpenChange: (open: boolean) => void }) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const toggle = useEffectEvent(() => onOpenChange(!open));
 
@@ -50,7 +50,12 @@ export default function Finder({ open, onOpenChange, onChoose, ...list }: Omit<F
     >
       {open && (
         <Suspense fallback={<p role="status" className="p-4 text-sm text-ink-muted">찾기 여는 중…</p>}>
-          <FinderList {...list} onChoose={(item) => { onOpenChange(false); onChoose(item); }} onClose={() => onOpenChange(false)} />
+          <FinderList
+            {...list}
+            onChoose={(item) => { onOpenChange(false); onChoose(item); }}
+            onAsk={onAsk && ((question) => { onOpenChange(false); onAsk(question); })}
+            onClose={() => onOpenChange(false)}
+          />
         </Suspense>
       )}
     </dialog>

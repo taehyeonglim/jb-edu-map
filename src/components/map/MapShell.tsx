@@ -59,6 +59,7 @@ export default function MapShell(props: DeckMapProps) {
       selectedSchool: props.selectedSchool && hasCoordinates(props.selectedSchool) ? props.selectedSchool : null,
       onSchoolClose: () => props.onHighlightSchool(null),
       onSchoolStatistics: props.onSchoolStatistics,
+      keepFocus: props.asking,
   };
 
   let content: ReactNode;

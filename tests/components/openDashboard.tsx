@@ -1,5 +1,6 @@
 import { act, render, screen } from "@testing-library/react";
 import { withNuqsTestingAdapter, type UrlUpdateEvent } from "nuqs/adapters/testing";
+import type { ComponentProps } from "react";
 import { vi } from "vitest";
 
 import Dashboard from "@/components/Dashboard";
@@ -24,10 +25,10 @@ export function stubBrowser({ phone = false } = {}) {
 }
 
 /** The whole app with its real data, opened at an address. */
-export async function openDashboard(searchParams: string) {
+export async function openDashboard(searchParams: string, props: ComponentProps<typeof Dashboard> = {}) {
   let address = new URLSearchParams(searchParams);
   const updates: UrlUpdateEvent[] = [];
-  render(<Dashboard />, {
+  render(<Dashboard {...props} />, {
     wrapper: withNuqsTestingAdapter({ searchParams, hasMemory: true, onUrlUpdate: (event) => { address = event.searchParams; updates.push(event); } }),
   });
   await screen.findByRole("main");

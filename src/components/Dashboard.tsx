@@ -3,6 +3,7 @@
 import { parseAsString, useQueryState } from "nuqs";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
+import Ask, { prepareAsk } from "@/components/ask/Ask";
 import Finder from "@/components/find/Finder";
 import SavePicture from "@/components/picture/SavePicture";
 import Story from "@/components/story/Story";
@@ -32,7 +33,7 @@ import { useMapCommand } from "@/lib/commands/useMapCommand";
 import { DataProvider, useData, useRetry } from "@/lib/data/DataProvider";
 import type { DataBundle } from "@/lib/data/types";
 import type { FindItem } from "@/lib/find/items";
-import type { RegionCode } from "@/lib/geo/regions";
+import { regionName, type RegionCode } from "@/lib/geo/regions";
 import { absentSchool, factsForYear } from "@/lib/history/year";
 import { useLatestData, useSchoolHistory, useYear, YearProvider } from "@/lib/history/YearProvider";
 import { indicatorById } from "@/lib/indicators/registry";
@@ -79,6 +80,7 @@ const ACTIONS: FindItem[] = [
   { id: "action:flat", kind: "action", name: "평면 지도", detail: "위에서 내려다보는 화면", command: { scene: "flat" } },
 ];
 const SAVE: FindItem = { id: "action:save", kind: "action", name: "지도 저장", detail: "지금 화면을 이미지나 연도 영상으로", also: ["공유", "사진", "그림", "캡처", "다운로드", "내보내기", "동영상", "PNG"] };
+const ASK: FindItem = { id: "action:ask", kind: "action", name: "지도에게 묻기", detail: "자료를 찾아 문장으로 답합니다", also: ["질문", "물어보기", "대화", "AI", "인공지능", "클로드"] };
 
 function DashboardInner({
   bundle,
@@ -90,6 +92,7 @@ function DashboardInner({
   setFinding,
   story,
   setStory,
+  canAsk,
 }: {
   bundle: DataBundle;
   indicatorId: string;
@@ -101,6 +104,7 @@ function DashboardInner({
   /** The scene of 이야기 that is open. */
   story: SceneNumber | null;
   setStory: (scene: SceneNumber | null) => void;
+  canAsk: boolean;
 }) {
   const def = indicatorById(indicatorId);
   if (!def) throw new Error(`Dashboard: unknown indicatorId "${indicatorId}"`);
@@ -123,7 +127,11 @@ function DashboardInner({
   const latestData = useLatestData();
   const latest = latestData.status === "ready" ? latestData.bundle : bundle;
   const { year, pending: pendingYear, error: historyError, fixedBecause } = useYear();
-  const history = useSchoolHistory(highlightedSchoolId !== null || finding || story !== null);
+  const [asking, setAsking] = useState(false);
+  /** A question that was begun in the finder. */
+  const [draft, setDraft] = useState<{ question: string } | null>(null);
+  const askButtonRef = useRef<HTMLButtonElement>(null);
+  const history = useSchoolHistory(highlightedSchoolId !== null || finding || asking || story !== null);
   const { state: issueState, retry: retryIssues } = useIssueData(
     !!issueId ||
       tab === "issues" ||
@@ -292,9 +300,22 @@ function DashboardInner({
   }, [collapsed]);
 
   const closePanel = () => { setPanelOpen(false); setCollapsed(true); };
-  const arrive = ({ school: id, region, story: scene }: MapCommand) => {
+  /** 이야기 and the panel with the schools stand in its place while they are open. */
+  const askShown = asking && !story && !panelOpen && collapsed;
+  const openAsk = (question?: string) => {
+    closePanel();
+    setDraft(question ? { question } : null);
+    setAsking(true);
+  };
+  const closeAsk = () => {
+    setAsking(false);
+    askButtonRef.current?.focus({ preventScroll: true });
+  };
+  const arrive = ({ school: id, region, story: scene }: MapCommand, mapOnly: boolean) => {
     const compact = window.matchMedia("(max-width: 1023px)").matches;
-    if (scene) {
+    if (mapOnly) {
+      if (id || region !== undefined) setFlight((n) => n + 1);
+    } else if (scene) {
       if (region !== undefined) setFlight((n) => n + 1);
       closePanel();
     } else if (id && latest.schools.schools.some((s) => s.id === id && !hasCoordinates(s))) {
@@ -304,6 +325,8 @@ function DashboardInner({
     } else if (id) {
       setFlight((n) => n + 1);
       closePanel();
+      // A phone has no room for its card above the answers.
+      if (compact) setAsking(false);
       requestAnimationFrame(() => document.getElementById("school-map")?.focus());
     } else if (region !== undefined) {
       setFlight((n) => n + 1);
@@ -557,6 +580,20 @@ function DashboardInner({
             )}
           </div>
         </aside>
+        {canAsk && (
+          <Ask
+            open={askShown}
+            draft={draft}
+            about={{
+              showing: mapMetric.title,
+              region: regionCode && regionName(regionCode),
+              school: selectedSchool && { name: selectedSchool.name, region: regionName(selectedSchool.regionCode) },
+              year,
+            }}
+            run={run}
+            onClose={closeAsk}
+          />
+        )}
         <main inert={panelOpen || undefined} className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
           <MapShell
             mapMetric={mapMetric}
@@ -565,6 +602,7 @@ function DashboardInner({
             // During the story only a 시군 is a choice; a press on the sea is not.
             onSelect={story ? (code) => { if (code) run({ region: code }); } : setRegion}
             telling={story !== null}
+            asking={askShown}
             arrival={arrival}
             onLights={setLights}
             onLive={setLive}
@@ -630,6 +668,20 @@ function DashboardInner({
           >
             학교·통계
           </button>
+          {canAsk && (
+            <button
+              ref={askButtonRef}
+              type="button"
+              className="cyber-explore-button cyber-frame min-h-11 px-3 text-sm font-medium"
+              aria-label="지도에게 묻기"
+              aria-expanded={askShown}
+              onClick={() => (askShown ? setAsking(false) : openAsk())}
+              onPointerEnter={prepareAsk}
+              onFocus={prepareAsk}
+            >
+              묻기
+            </button>
+          )}
           {live && !metricPending && (
             <button type="button" className="cyber-explore-button cyber-frame min-h-11 px-3 text-sm font-medium" aria-label="지도 저장" onClick={() => setSaving(true)}>
               저장
@@ -677,19 +729,21 @@ function DashboardInner({
         onOpenChange={setFinding}
         latest={latest}
         history={history}
-        actions={live && !metricPending ? [...ACTIONS, SAVE] : ACTIONS}
+        actions={[...(canAsk ? [ASK] : []), ...ACTIONS, ...(live && !metricPending ? [SAVE] : [])]}
         yearly={!fixedBecause}
         onChoose={(item) => {
           if (item.id === SAVE.id) setSaving(true);
+          else if (item.id === ASK.id) openAsk();
           else if (item.command) run(item.command, { analysis: item.kind === "indicator" || item.kind === "issue" });
         }}
+        onAsk={canAsk ? openAsk : undefined}
       />
       <SavePicture open={saving} onOpenChange={setSaving} onShoot={setShoot} captionOf={captionOf} />
     </div>
   );
 }
 
-function DashboardBody() {
+function DashboardBody({ canAsk }: { canAsk: boolean }) {
   // URL is the source of truth for indicatorId (nuqs) — this replaces Task
   // 2's local useState. Called unconditionally here (not inside the
   // status === "ready" branch below), so the URL is established immediately
@@ -722,6 +776,7 @@ function DashboardBody() {
           setFinding={setFinding}
           story={story}
           setStory={(scene) => void setStory(scene)}
+          canAsk={canAsk}
           indicatorId={indicatorId}
           regionCode={regionCode}
           setRegion={setRegion}
@@ -731,11 +786,12 @@ function DashboardBody() {
   );
 }
 
-export default function Dashboard() {
+/** `canAsk` is whether there is a key for 지도에게 묻기. */
+export default function Dashboard({ canAsk = false }: { canAsk?: boolean }) {
   return (
     <DataProvider>
       <YearProvider>
-        <DashboardBody />
+        <DashboardBody canAsk={canAsk} />
       </YearProvider>
     </DataProvider>
   );

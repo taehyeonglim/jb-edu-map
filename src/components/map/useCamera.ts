@@ -76,7 +76,7 @@ function frameSchool(school: { longitude: number; latitude: number; zoom: number
 }
 
 export function useCamera({
-  layout, regions, selectedCode, reduceMotion, selectedSchool = null, flight = 0, look, mobile, pillarShare = null, telling = false,
+  layout, regions, selectedCode, reduceMotion, selectedSchool = null, flight = 0, look, mobile, pillarShare = null, telling = false, asking = false,
 }: {
   layout: Room | null;
   regions: RegionsFeatureCollection;
@@ -91,6 +91,8 @@ export function useCamera({
   pillarShare?: ((school: PositionedSchool) => number) | null;
   /** 이야기 is open: the map takes its time, and stays in the frame that the text leaves. */
   telling?: boolean;
+  /** 지도에게 묻기 is open: the map stays in the frame that the answers leave. */
+  asking?: boolean;
 }) {
   const [cameraViewState, setCameraViewState] =
     useState<CameraViewState | null>(null);
@@ -128,7 +130,7 @@ export function useCamera({
     return () => events.forEach((name) => window.removeEventListener(name, touch, options));
   }, []);
 
-  // The story opens and closes everything around the map at once. The shot follows, up to and including the first change after it.
+  // The story and the answers take a part of the screen for as long as they are open. The shot follows, up to and including the first change after them.
   const follows = useRef(false);
 
   const outline = useMemo(() => outlineOf(regions.features), [regions]);
@@ -162,21 +164,22 @@ export function useCamera({
 
     // Nothing new was chosen but the room changed: reframe the same shot,
     // unless the user has moved the map away from where the app put it.
-    if (telling) follows.current = true;
+    const shared = telling || asking;
+    if (shared) follows.current = true;
     let told = telling;
     if (!shot && before) {
       const resized = before.layout.size.width !== layout.size.width || before.layout.size.height !== layout.size.height;
       const otherRoom = roomKey(before.layout) !== roomKey(layout);
       if (resized || (otherRoom && (!touched.current || follows.current)))
         shot = sameView(current, before.overview) ? "overview" : !moved.current || sameView(current, before.view) ? before.shot : null;
-      if (otherRoom && follows.current) { told = true; follows.current = telling; }
+      if (otherRoom && follows.current) { told = true; follows.current = shared; }
     }
 
     let target: OverviewViewState | null = null;
     if (shot === "school" && located) {
       const zoom = Math.min(18, Math.max(current?.zoom ?? 0, SCHOOL_ZOOM));
       const spot = { longitude: located.lng, latitude: located.lat, zoom };
-      target = { ...overview, zoom, ...frameSchool(spot, layout, scenePitch(look, zoom, mobile), mobile, pillarShare?.(located) ?? 0, telling) };
+      target = { ...overview, zoom, ...frameSchool(spot, layout, scenePitch(look, zoom, mobile), mobile, pillarShare?.(located) ?? 0, telling || (asking && mobile)) };
     } else if (shot === "region" && region) {
       target = {
         ...fitRegion(region.properties.bbox, layout.size, {
@@ -222,7 +225,7 @@ export function useCamera({
     flight,
     reselectNonce,
     reduceMotion,
-    look, mobile, pillarShare, telling,
+    look, mobile, pillarShare, telling, asking,
   ]);
 
   return { overview, cameraViewState, reselect, rememberViewState };

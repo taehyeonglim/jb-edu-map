@@ -92,6 +92,8 @@ export interface DeckMapProps {
   flight?: number;
   /** 이야기 is open and leads the map. */
   telling?: boolean;
+  /** 지도에게 묻기 is open and shares the screen with the map. */
+  asking?: boolean;
   /** Counts how often the lights have to come down once more. */
   arrival?: number;
   /** Tells whether this map draws one light per student. */
@@ -130,6 +132,7 @@ export default function DeckMap({
   provinceSchools,
   flight = 0,
   telling = false,
+  asking = false,
   arrival = 0,
   onLights,
   onLive,
@@ -214,7 +217,7 @@ export default function DeckMap({
     [world.on, hudLayout, mobile],
   );
   const { overview, cameraViewState, reselect, rememberViewState } = useCamera({
-    layout: cameraLayout, regions: bundle.regions, selectedCode, reduceMotion, selectedSchool, flight, look, mobile, pillarShare, telling,
+    layout: cameraLayout, regions: bundle.regions, selectedCode, reduceMotion, selectedSchool, flight, look, mobile, pillarShare, telling, asking,
   });
   // 지도 설정 closes by itself when another school is chosen.
   const [settingsPanel, setSettingsPanel] = useState({ schoolId: highlightedSchoolId, open: false });
@@ -408,7 +411,7 @@ export default function DeckMap({
           useDevicePixels={shoot?.ratio ?? Math.min(window.devicePixelRatio || 1, mobile ? 1 : 1.5)}
         />
       )}
-      {selectedSchool && labelViewport && !telling && !(settingsOpen && labelViewport.width < 1024) && (
+      {selectedSchool && labelViewport && !telling && !((settingsOpen || asking) && labelViewport.width < 1024) && (
         <SchoolHud
           school={selectedSchool}
           viewport={labelViewport}

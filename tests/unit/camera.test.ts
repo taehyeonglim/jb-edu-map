@@ -173,6 +173,15 @@ describe("fitRegion", () => {
     const viewState = fitRegion(tinyBbox, SIZE, { maxElevation: ELEVATION_MAX });
     expect(viewState.zoom).toBeLessThanOrEqual(12);
   });
+
+  it("휴대폰에서 묻기 창이 열려 자리가 좁아도 시군이 남은 높이의 절반을 넘게 차지한다", () => {
+    const size = { width: 390, height: 844 }, insets = { top: 206, right: 12, bottom: 451, left: 12 };
+    const viewport = new WebMercatorViewport({ ...fitRegion(REGION_BBOX, size, { mode: "road", pitch: 40, insets }), ...size });
+    const ys = bboxCorners(REGION_BBOX).map(([lng, lat]) => viewport.project([lng, lat])[1]);
+    expect(Math.min(...ys)).toBeGreaterThanOrEqual(insets.top);
+    expect(Math.max(...ys)).toBeLessThanOrEqual(size.height - insets.bottom);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeGreaterThan((size.height - insets.top - insets.bottom) / 2);
+  });
 });
 
 describe("constants", () => {

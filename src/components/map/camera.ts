@@ -277,6 +277,9 @@ type RegionViewState = OverviewViewState & {
 
 const FIT_REGION_PITCH = 58;
 
+/** Air above and below a 시군: less of it where the controls leave little height, or there would be nothing but air. */
+const regionPadding = ({ height }: Size, { top, bottom }: MapInsets) => Math.min(80, (height - top - bottom) / 5);
+
 export interface FitRegionOptions extends FrameOptions {
   mode?: MapDisplayMode;
   /**
@@ -311,7 +314,7 @@ export function fitRegion(bbox: Bbox, size: Size, opts?: FitRegionOptions): Regi
   const { longitude, latitude, zoom } = fitViewToPoints(points, size, {
     pitch,
     bearing: OVERVIEW_BEARING,
-    padding: 80,
+    padding: regionPadding(size, opts?.insets ?? NO_INSETS),
     minZoom: VIEW_LIMITS.minZoom,
     maxZoom: 12,
     insets: opts?.insets,

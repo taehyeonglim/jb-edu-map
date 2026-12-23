@@ -17,7 +17,7 @@ import { indicatorById } from "@/lib/indicators/registry";
 import { regionColorScale } from "@/lib/colors";
 import { regionRankList } from "@/lib/selection";
 import { displayLabel, rank, valueMap } from "@/lib/stats";
-import { useEffect, useRef } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 import type { School } from "@/lib/schools/types";
 import { SchoolDetail } from "@/components/panels/SchoolExplorer";
 
@@ -30,6 +30,8 @@ export interface MapFallbackProps {
   selectedSchool?: School | null;
   onSchoolClose?: () => void;
   onSchoolStatistics?: (code: RegionCode) => void;
+  /** The school was chosen by an answer of 지도에게 묻기, where the keyboard focus stays. */
+  keepFocus?: boolean;
   /** Why the map isn't shown — each gets its own banner text. 'webgl' (no WebGL2 context), 'viewport' (<768px wide), 'error' (MapErrorBoundary caught a render exception). */
   reason: "webgl" | "viewport" | "error";
 }
@@ -52,13 +54,13 @@ function rgbCss([r, g, b]: readonly number[]): string {
  * this table reads as a direct, consistent stand-in for the map, not a
  * separately-invented visualization.
  */
-export default function MapFallback({ indicatorId, bundle, selectedCode, onSelect, reason, issueModel, selectedSchool, onSchoolClose, onSchoolStatistics }: MapFallbackProps) {
+export default function MapFallback({ indicatorId, bundle, selectedCode, onSelect, reason, issueModel, selectedSchool, onSchoolClose, onSchoolStatistics, keepFocus = false }: MapFallbackProps) {
   const detailRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!selectedSchool) return;
-    detailRef.current?.focus({ preventScroll: true });
+  const show = useEffectEvent(() => {
+    if (!keepFocus) detailRef.current?.focus({ preventScroll: true });
     detailRef.current?.scrollIntoView?.({ block: "nearest" });
-  }, [selectedSchool]);
+  });
+  useEffect(() => { if (selectedSchool) show(); }, [selectedSchool]);
   const detail = selectedSchool && (
     <div ref={detailRef} tabIndex={-1} className="my-3 shrink-0" data-testid="fallback-school-detail">
       <SchoolDetail school={selectedSchool} onClose={() => onSchoolClose?.()} onStatistics={onSchoolStatistics ?? onSelect} />
