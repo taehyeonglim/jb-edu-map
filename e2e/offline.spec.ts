@@ -1,4 +1,6 @@
-import type { Page } from "@playwright/test";
+import { createServer, request as ask } from "node:http";
+import type { AddressInfo } from "node:net";
+import type { APIRequestContext, Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
@@ -6,19 +8,50 @@ const ready = (page: Page) => expect(page.locator('[data-labels-ready="true"]'))
 const notice = (page: Page) => page.getByRole("status").filter({ hasText: "오프라인입니다" });
 const years = (page: Page) => page.getByRole("group", { name: "조사 연도" });
 
+/** Opens the map and waits until this browser has its copy. */
+async function openAndKeep(page: Page, request: APIRequestContext, address: string) {
+  const worker = await request.get("/offline/sw.js");
+  expect(worker.ok()).toBe(true);
+  // The development server has no finished files to keep.
+  test.skip(!(await worker.text()).includes("/_next/static/chunks/"), "빌드한 앱에서만 저장한다");
+  test.slow();
+  await page.goto(address);
+  await ready(page);
+  await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 30_000 }).toBe(true);
+}
+
+/** The app at an address of its own, which can be taken away. In every browser this is what a missing connection is for the worker. */
+async function borrow(app: string) {
+  const { hostname, port } = new URL(app);
+  const server = createServer((request, response) => {
+    request.pipe(ask({ hostname, port, path: request.url, method: request.method, headers: request.headers }, (answer) => {
+      response.writeHead(answer.statusCode!, answer.headers);
+      answer.pipe(response);
+    }));
+  });
+  await new Promise<void>((resolve) => server.listen(0, resolve));
+  return {
+    address: `http://localhost:${(server.address() as AddressInfo).port}`,
+    takeAway: () => new Promise((resolve) => { server.close(resolve); server.closeAllConnections(); }),
+  };
+}
+
 test.describe("한 번 연 지도", () => {
   test.use({ serviceWorkers: "allow" });
 
-  test("연결이 끊겨도 자료를 모두 갖고 열리고, 남의 자료는 저장하지 않는다", async ({ page, context, request }) => {
-    const worker = await request.get("/offline/sw.js");
-    expect(worker.ok()).toBe(true);
-    // The development server has no finished files to keep.
-    test.skip(!(await worker.text()).includes("/_next/static/chunks/"), "빌드한 앱에서만 저장한다");
-    test.slow();
-
-    await page.goto("/");
+  test("서버에 닿지 않아도 저장해 둔 것으로 열리고, 그렇다고 알린다", async ({ page, request, baseURL }) => {
+    const { address, takeAway } = await borrow(baseURL!);
+    await openAndKeep(page, request, address);
+    await takeAway();
+    await page.goto(`${address}/?region=52110&year=2022`);
     await ready(page);
-    await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller), { timeout: 30_000 }).toBe(true);
+    await expect(page.getByRole("status").filter({ hasText: "이 기기에 저장해 둔 자료입니다" })).toBeVisible();
+    await expect(page.getByTestId("topbar-reference-date")).toHaveText("기준 2022-04-01");
+  });
+
+  test("연결이 끊겨도 자료를 모두 갖고 열리고, 남의 자료는 저장하지 않는다", async ({ page, context, request, browserName }) => {
+    test.skip(browserName !== "chromium", "다른 브라우저에서는 setOffline이 서비스 워커를 거치지 않는다");
+    await openAndKeep(page, request, "/");
     const kept = await page.evaluate(async () => {
       const urls: string[] = [];
       for (const name of await caches.keys()) for (const { url } of await (await caches.open(name)).keys()) urls.push(url);

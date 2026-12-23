@@ -19,7 +19,8 @@ const serwist = new Serwist({
   skipWaiting: false,
   // The first one starts at once.
   clientsClaim: true,
-  navigationPreload: true,
+  // When a page that was asked for in advance does not come, Firefox shows its own error page and never the copy.
+  navigationPreload: false,
   runtimeCaching: [{
     // Only the parts of the font that have been shown. All of them would be more than the rest together.
     matcher: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/_next/static/media/"),
@@ -42,7 +43,7 @@ self.addEventListener("fetch", (event) => {
   // The scripts are left to Serwist: their names change with their content, so the copy is as good as the original.
   event.stopImmediatePropagation();
   event.respondWith(answer(request, {
-    ask: async () => ((await event.preloadResponse) as Response | undefined) ?? fetch(request),
+    ask: () => fetch(request),
     kept: async (path) => {
       const copy = await serwist.matchPrecache(path);
       if (copy) event.waitUntil(tell(event.clientId));
