@@ -2,16 +2,20 @@ import MetricLegend from "@/components/panels/MetricLegend";
 import { metricRadius, metricReferenceValues, type MapMetricSpec } from "@/lib/mapMetrics";
 import { ACTIVE_PROFILE } from "@/lib/profiles";
 import { chartHeight, chartValueText, type SchoolChartMetric } from "@/lib/schools/chart";
+import type { Turnover } from "@/components/world/useTurnover";
 import type { Scene } from "./scene";
 import type { SchoolChart } from "./useMapSettings";
 
-/** Describes the marks that are really on the map: a density field, dots, columns or 시군 areas. */
-export default function MapLegend({ metric, scene, schoolChart, chartMetric, chartMax, years, issue, zoom, density, densityUnavailable, columnsVisible, contextSchools, schoolSelected, selectedRegionSummary }: {
+/** Describes the marks that are really on the map: lights, a density field, dots, columns or 시군 areas. */
+export default function MapLegend({ metric, raised, turnover, scene, schoolChart, chartMetric, years, issue, zoom, density, densityUnavailable, columnsVisible, contextSchools, schoolSelected, selectedRegionSummary }: {
   metric: MapMetricSpec;
+  /** What stands on the schools in the city scene; null on the plain map. */
+  raised: "lights" | "pillars" | null;
+  /** Lights that went out and came on since the first survey. */
+  turnover: Turnover | null;
   scene: Scene;
   schoolChart: SchoolChart;
   chartMetric: SchoolChartMetric | null;
-  chartMax: number;
   /** The surveys the column height covers. */
   years: readonly number[];
   issue: boolean;
@@ -23,38 +27,50 @@ export default function MapLegend({ metric, scene, schoolChart, chartMetric, cha
   schoolSelected: boolean;
   selectedRegionSummary?: string;
 }) {
-  const sizeSamples = columnsVisible && chartMetric && !chartMetric.heightMode
-    ? metricReferenceValues(chartMax).map((value) => ({ value, size: chartHeight(value, chartMax, zoom) / chartHeight(chartMax, chartMax, zoom) * 48 }))
+  const sizeSamples = (columnsVisible || raised) && chartMetric && !chartMetric.heightMode
+    ? metricReferenceValues(metric.maximum).map((value) => ({ value, size: chartHeight(value, metric.maximum, zoom) / chartHeight(metric.maximum, metric.maximum, zoom) * 48 }))
     : schoolChart === "auto" && !density && (metric.kind === "density" || metric.proportional)
       ? metricReferenceValues(metric.maximum).map((value) => ({ value, size: metricRadius(value, metric.maximum) }))
       : undefined;
+  const light = raised === "lights" && metric.light ? { label: `빛 하나 = ${metric.light.person} 1명`, color: metric.light.color } : null;
+  // With one colour for everyone, classes of values would describe nothing on the map.
+  const legend = light?.color
+    ? [{ label: light.label, color: light.color }, ...metric.legend.filter(({ label }) => label === "0" || label === "자료 없음")]
+    : metric.legend;
   return (
     <MetricLegend
-      metric={metric}
+      metric={legend === metric.legend ? metric : { ...metric, legend }}
       density={density}
-      mode={density ? "density" : columnsVisible ? "columns" : metric.kind === "region" ? "region" : "points"}
+      markText={light && !light.color ? light.label : undefined}
+      mode={raised ?? (density ? "density" : columnsVisible ? "columns" : metric.kind === "region" ? "region" : "points")}
       contextualSchools={metric.kind === "region" && contextSchools}
       sizeSamples={sizeSamples}
       schoolSelected={schoolSelected}
       selectedRegionSummary={selectedRegionSummary}
       densityUnavailable={densityUnavailable}
     >
-      {schoolChart === "columns" && (
+      {turnover && (
+        <p data-testid="light-turnover" className="mt-2 border-t border-line pt-2 text-[11px] leading-relaxed text-ink-muted">
+          {turnover.since}년보다 꺼진 빛 <strong className="tabular-nums text-ink">{turnover.gone.toLocaleString("ko-KR")}</strong> · 켜진 빛 <strong className="tabular-nums text-ink">{turnover.come.toLocaleString("ko-KR")}</strong>
+          <span className="block">학교별로 줄고 늘어난 수의 합 · {turnover.place}</span>
+        </p>
+      )}
+      {(schoolChart === "columns" || (raised === "pillars" && chartMetric?.heightMode)) && (
         <div data-testid="school-chart-legend" className="max-w-full rounded border border-line bg-surface/95 px-3 py-2 text-xs text-ink-muted">
           {scene === "flat" ? (
             "원통 높이는 입체 현황판에서 표시됩니다"
           ) : chartMetric ? (
             <>
-              <p className="font-semibold text-ink">원통 높이 · {chartMetric.label}</p>
+              <p className="font-semibold text-ink">{raised ? "기둥" : "원통"} 높이 · {chartMetric.label}</p>
               {chartMetric.heightMode === "school-count" ? (
                 <>
-                  <p>원통 1개 = 학교 1교 · 낮은 동일 높이</p>
+                  <p>{raised ? "기둥" : "원통"} 1개 = 학교 1교 · 낮은 동일 높이</p>
                   <p>집계 제외·자료 없음은 점으로 표시</p>
                 </>
               ) : (
                 <>
                   <p>
-                    0 → {chartValueText(chartMax, chartMetric.unit)} · {ACTIVE_PROFILE.province.shortName}
+                    0 → {chartValueText(metric.maximum, chartMetric.unit)} · {ACTIVE_PROFILE.province.shortName}
                     {" "}{issue ? "전체 학교 기준" : `전체 학교의 ${years[0]}~${years[years.length - 1]}년 최댓값 기준`}
                   </p>
                   <p>높이는 값에 정비례 · 0·자료 없음은 점으로 표시</p>

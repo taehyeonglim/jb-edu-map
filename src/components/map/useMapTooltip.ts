@@ -5,11 +5,12 @@ import type { PickingInfo } from "@deck.gl/core";
 
 import type { IssueResource } from "@/lib/issues/types";
 import { chartValueText, type SchoolChartMetric } from "@/lib/schools/chart";
+import type { School } from "@/lib/schools/types";
 import { schoolTooltipLines } from "@/lib/tooltipText";
 import { makeSchoolTooltip, makeTooltip } from "./tooltip";
 
 /** One tooltip for whatever is under the pointer: schools are plain rows, borders are GeoJSON features. */
-export function useMapTooltip(regionLines: (code: string) => string[] | null, chartMetric: SchoolChartMetric | null) {
+export function useMapTooltip(regionLines: (code: string) => string[] | null, chartMetric: SchoolChartMetric | null, pillarUnder: (info: PickingInfo) => School | null) {
   return useMemo(() => {
     const ofRegion = makeTooltip(regionLines);
     const ofSchool = makeSchoolTooltip((school) => [
@@ -17,6 +18,8 @@ export function useMapTooltip(regionLines: (code: string) => string[] | null, ch
       ...(chartMetric ? [`${chartMetric.label}: ${chartValueText(chartMetric.value(school), chartMetric.unit)}`] : []),
     ]);
     return (info: PickingInfo) => {
+      const school = pillarUnder(info);
+      if (school) return ofSchool({ ...info, object: school });
       const layer = info.layer?.id;
       if (layer === "issue-resources") {
         const resource = info.object as IssueResource | undefined;
@@ -24,5 +27,5 @@ export function useMapTooltip(regionLines: (code: string) => string[] | null, ch
       }
       return layer?.startsWith("schools") || layer === "school-columns" ? ofSchool(info) : ofRegion(info);
     };
-  }, [regionLines, chartMetric]);
+  }, [regionLines, chartMetric, pillarUnder]);
 }

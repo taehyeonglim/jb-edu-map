@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from "vitest";
 import { loadBundle } from "@/lib/data/load";
 import type { DataBundle } from "@/lib/data/types";
 import type { SchoolHistoryFile } from "@/lib/history/types";
-import { absentSchool, bundleForYear, changesSince, factsForYear, schoolsForYear } from "@/lib/history/year";
+import { absentSchool, bundleForYear, changesSince, factsForYear, schoolsForYear, turnover } from "@/lib/history/year";
 import type { EducationIssuesFile } from "@/lib/issues/types";
 import type { School } from "@/lib/schools/types";
 
@@ -125,5 +125,27 @@ describe("bundleForYear", () => {
 
   it("refuses a year no survey covers", () => {
     expect(() => bundleForYear(bundle, history, 2021)).toThrow(/2021/);
+  });
+});
+
+describe("turnover", () => {
+  it("adds up what each school lost and gained, which says more than the difference of the totals", () => {
+    const { gone, come } = turnover(history, "students", 2022, 2026);
+    expect([gone, come]).toEqual([31_183, 7_377]);
+    expect(come - gone).toBe(165_958 - 189_764);
+  });
+
+  it("can look at one 시군 only, with the schools it has lost", () => {
+    const inJeonju = new Set([...bundle.schools.schools, ...history.closed].filter((school) => school.regionCode === "52110").map((school) => school.id));
+    const { gone, come } = turnover(history, "students", 2022, 2026, inJeonju);
+    expect(come - gone).toBe(70_444 - 80_259);
+    expect(gone).toBeLessThan(31_183);
+  });
+
+  it("counts a school that closed or opened with everyone in it", () => {
+    const one = (students: (number | null)[]) => ({ ...history, years: [2022, 2023], schools: { a: { ...history.schools["B000005959"], students } }, closed: [] });
+    expect(turnover(one([40, null]), "students", 2022, 2023)).toEqual({ gone: 40, come: 0 });
+    expect(turnover(one([null, 25]), "students", 2022, 2023)).toEqual({ gone: 0, come: 25 });
+    expect(turnover(one([40, 25]), "students", 2023, 2023)).toEqual({ gone: 0, come: 0 });
   });
 });

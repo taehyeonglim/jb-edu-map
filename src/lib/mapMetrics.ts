@@ -27,6 +27,8 @@ export interface MapMetricSpec {
   color: (school: School) => MetricColor;
   regionColor: (code: string) => MetricColor;
   legend: { label: string; color: MetricColor }[];
+  /** What one light stands for in the city scene. No colour of its own means that of the school. Null when the value does not count people. */
+  light: { person: string; color: MetricColor | null } | null;
 }
 
 export const METRIC_RAMP: MetricColor[] = [
@@ -43,6 +45,12 @@ export const SPECIAL_RAMP: MetricColor[] = [
   [131, 152, 230, 255],
   [176, 185, 255, 255],
 ];
+/** Pupils are amber everywhere in the city scene, so other people must not be. */
+export const LIGHT_COLORS = {
+  student: [255, 178, 84, 255],
+  teacher: [114, 229, 189, 255],
+  special: [176, 185, 255, 255],
+} satisfies Record<string, MetricColor>;
 export const MISSING_COLOR: MetricColor = [96, 116, 134, 220];
 export const ZERO_COLOR: MetricColor = [57, 79, 98, 230];
 const number = (value: number) =>
@@ -99,7 +107,7 @@ export function buildMapMetric(
   const metric = schoolChartMetric(indicator, issue?.metric, facts);
   const value = metric?.value ?? (() => null);
   const population =
-    issue?.metric === "school-size" ? issue.schools :
+    issue && ["school-size", "decline-small"].includes(issue.metric) ? issue.schools :
     issue && ["special-classes", "special-students"].includes(issue.metric)
       ? bundle.schools.schools.filter((s) => s.level !== "special")
       : bundle.schools.schools;
@@ -145,6 +153,8 @@ export function buildMapMetric(
     if (v === null || !Number.isFinite(v)) return MISSING_COLOR;
     if (v === 0) return ZERO_COLOR;
     if (kind === "category") return categoryColor;
+    // The colours on this map belong to the 시군.
+    if (issue?.regionOverlay) return METRIC_RAMP[0];
     if (specialBreaks) return ramp[specialBreaks.filter((end) => v > end).length];
     return ramp[Math.min(4, Math.floor((v / Math.max(1, maximum)) * 5))];
   };
@@ -276,6 +286,11 @@ export function buildMapMetric(
     color,
     regionColor,
     legend,
+    light: unit !== "명" || kind === "region" ? null
+      // The education issue leaves special schools out of its count.
+      : specialEducation ? { person: issue ? "특수학급 학생" : "특수학급·특수학교 학생", color: LIGHT_COLORS.special }
+      : !issue && indicator === "teachers_total" ? { person: "교원", color: LIGHT_COLORS.teacher }
+      : { person: "학생", color: issue?.metric === "school-size" ? null : LIGHT_COLORS.student },
     specialEducation,
     date: issue?.date ?? `기준 ${bundle.indicators[indicator].referenceDate}`,
     note,

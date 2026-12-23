@@ -3,19 +3,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlyToInterpolator, WebMercatorViewport } from "@deck.gl/core";
 import type { HudLayout } from "./useHudLayout";
-import { unionBbox } from "@/lib/geo/geo";
+import { outlineOf, unionBbox } from "@/lib/geo/geo";
 import { fitOverview, fitRegion, sameView, SCHOOL_ZOOM } from "./camera";
-import { scenePitch, type Scene } from "./scene";
+import { scenePitch, type Look } from "./scene";
+import { pillarOnScreen } from "@/components/world/scale";
 import type { RegionsFeatureCollection } from "@/lib/data/types";
+import { hasCoordinates, type PositionedSchool } from "@/lib/schools/filter";
 import type { School } from "@/lib/schools/types";
 
 /** Keep the interpolator and controller's zoom-derived pitch identical.
  * Changing pitch after interpolation would interrupt deck.gl's own flight. */
 class SceneFlyToInterpolator extends FlyToInterpolator {
-  constructor(private scene: Scene, private mobile: boolean) { super({ speed: 1.5 }); }
+  constructor(private look: Look, private mobile: boolean) { super({ speed: 1.5 }); }
   override interpolateProps(...args: Parameters<FlyToInterpolator["interpolateProps"]>) {
     const view = super.interpolateProps(...args);
-    return { ...view, pitch: scenePitch(this.scene, view.zoom, this.mobile), bearing: 0 };
+    return { ...view, pitch: scenePitch(this.look, view.zoom, this.mobile), bearing: 0 };
   }
 }
 
@@ -26,25 +28,42 @@ export type CameraViewState = OverviewViewState & {
   _nonce: number;
 };
 
-type Room = Pick<HudLayout, "size" | "insets" | "legend" | "peek">;
+type Room = Pick<HudLayout, "size" | "insets" | "legend" | "peek"> & {
+  /** Space kept free above the land for the pillars that stand on it. */
+  headroom?: number;
+};
 /** What the app framed last. */
 type Shot = "overview" | "region" | "school";
 
-const roomKey = ({ insets, legend, peek }: Room) => JSON.stringify([insets, legend, peek]);
+const roomKey = ({ insets, legend, peek, headroom }: Room) => JSON.stringify([insets, legend, peek, headroom]);
 
 /** What the province or a 시군 may use: above the summary bar too, on a phone. */
-const frameAround = ({ size, insets, legend, peek }: Room) => ({
-  insets: peek ? { ...insets, bottom: Math.max(insets.bottom, size.height - peek.top + 12) } : insets,
+const frameAround = ({ size, insets, legend, peek, headroom = 0 }: Room) => ({
+  insets: {
+    ...insets,
+    top: insets.top + headroom,
+    bottom: peek ? Math.max(insets.bottom, size.height - peek.top + 12) : insets.bottom,
+  },
   legend,
 });
 
-/** Puts a school in the lower part of the free area, leaving room for its card above. A phone has none beside it. */
-function frameSchool(school: { longitude: number; latitude: number; zoom: number }, { size, insets, legend }: Room, pitch: number, mobile: boolean) {
-  const bottom = Math.max(insets.bottom, legend ? size.height - legend.top + 12 : 0);
+/** What the card of a school takes below it, gap included: all of it, and the least that still tells something. */
+const CARD_BELOW = { most: 342, least: 190 };
+
+/**
+ * Puts a school in the lower part of the free area, leaving room for its card
+ * above. A phone has none beside it, so under a pillar the card goes below.
+ */
+function frameSchool(school: { longitude: number; latitude: number; zoom: number }, { size, insets, legend, headroom = 0 }: Room, pitch: number, mobile: boolean, share: number) {
+  const floor = size.height - Math.max(insets.bottom, legend ? size.height - legend.top + 12 : 0);
+  const viewport = new WebMercatorViewport({ ...school, ...size, pitch, bearing: 0 });
   const x = insets.left + (size.width - insets.left - insets.right) / 2;
-  const y = insets.top + Math.max(80, size.height - insets.top - bottom) * (mobile ? 0.9 : 0.65);
-  return new WebMercatorViewport({ ...school, ...size, pitch, bearing: 0 })
-    .panByPosition([school.longitude, school.latitude], [x, y]);
+  let y = insets.top + headroom + Math.max(80, floor - insets.top - headroom) * (mobile ? 0.9 : 0.65);
+  if (mobile && share > 0) {
+    const { foot, top } = pillarOnScreen(viewport, { lng: school.longitude, lat: school.latitude }, share);
+    y = Math.min(Math.max(insets.top + foot[1] - top[1], floor - CARD_BELOW.most), floor - CARD_BELOW.least);
+  }
+  return viewport.panByPosition([school.longitude, school.latitude], [x, y]);
 }
 
 export function useCamera(
@@ -54,8 +73,10 @@ export function useCamera(
   reduceMotion: boolean,
   selectedSchool: School | null = null,
   focusNonce = 0,
-  scene: Scene = "city",
+  look: Look = "city",
   mobile = false,
+  /** Share of the full height of the pillar on a school, where pillars are drawn. */
+  pillarShare: ((school: PositionedSchool) => number) | null = null,
 ) {
   const [cameraViewState, setCameraViewState] =
     useState<CameraViewState | null>(null);
@@ -66,7 +87,7 @@ export function useCamera(
     schoolId: string | null;
     focus: number;
     reselect: number;
-    scene: Scene;
+    look: Look;
     mobile: boolean;
     layout: Room;
     overview: OverviewViewState;
@@ -90,6 +111,7 @@ export function useCamera(
     return () => events.forEach((name) => window.removeEventListener(name, touch, options));
   }, []);
 
+  const outline = useMemo(() => outlineOf(regions.features), [regions]);
   /** The one definition of "the whole province", used on load and by 전체보기. */
   const overview = useMemo(
     () =>
@@ -99,10 +121,10 @@ export function useCamera(
             regions.features.map((f) => f.properties.labelPoint),
             layout.size,
             "road",
-            { ...frameAround(layout), pitch: scenePitch(scene, 0, mobile) },
+            { ...frameAround(layout), pitch: scenePitch(look, 0, mobile), outline },
           )
         : null,
-    [layout, regions, scene, mobile],
+    [layout, regions, outline, look, mobile],
   );
 
   useEffect(() => {
@@ -110,9 +132,7 @@ export function useCamera(
     const before = previous.current;
     const current = latest.current;
     const region = regions.features.find((f) => f.properties.code === selectedCode);
-    const located = selectedSchool?.lat != null && selectedSchool.lng != null
-      ? { longitude: selectedSchool.lng, latitude: selectedSchool.lat }
-      : null;
+    const located = selectedSchool && hasCoordinates(selectedSchool) ? selectedSchool : null;
 
     let shot: Shot | null = null;
     if (located && (!before || before.focus !== focusNonce || before.schoolId !== selectedSchool!.id)) shot = "school";
@@ -130,21 +150,22 @@ export function useCamera(
     let target: OverviewViewState | null = null;
     if (shot === "school" && located) {
       const zoom = Math.min(18, Math.max(current?.zoom ?? 0, SCHOOL_ZOOM));
-      target = { ...overview, zoom, ...frameSchool({ ...located, zoom }, layout, scenePitch(scene, zoom, mobile), mobile) };
+      const spot = { longitude: located.lng, latitude: located.lat, zoom };
+      target = { ...overview, zoom, ...frameSchool(spot, layout, scenePitch(look, zoom, mobile), mobile, pillarShare?.(located) ?? 0) };
     } else if (shot === "region" && region) {
       target = {
         ...fitRegion(region.properties.bbox, layout.size, {
-          mode: "road", ...frameAround(layout), pitch: scenePitch(scene, 0, mobile),
+          mode: "road", ...frameAround(layout), pitch: scenePitch(look, 0, mobile), outline: outlineOf([region]),
         }),
         minZoom: overview.minZoom,
       };
     } else if (shot) {
       target = overview;
     }
-    const sceneOnly = !target && current && (before?.scene !== scene || before?.mobile !== mobile);
+    const sceneOnly = !target && current && (before?.look !== look || before?.mobile !== mobile);
 
     previous.current = {
-      scene, mobile, layout, overview,
+      look, mobile, layout, overview,
       schoolId: selectedSchool?.id ?? null,
       code: selectedCode,
       focus: focusNonce,
@@ -156,9 +177,9 @@ export function useCamera(
     if (!from || (!chosen && !sceneOnly && sameView(from, current))) return;
     const next: CameraViewState = {
       ...from,
-      pitch: scenePitch(scene, from.zoom, mobile),
+      pitch: scenePitch(look, from.zoom, mobile),
       bearing: 0,
-      transitionInterpolator: new SceneFlyToInterpolator(scene, mobile),
+      transitionInterpolator: new SceneFlyToInterpolator(look, mobile),
       transitionDuration: reduceMotion || !current || (!chosen && !sceneOnly) ? 0 : 550,
       _nonce: ++sequence.current,
     };
@@ -173,7 +194,7 @@ export function useCamera(
     focusNonce,
     reselectNonce,
     reduceMotion,
-    scene, mobile,
+    look, mobile, pillarShare,
   ]);
 
   return { overview, cameraViewState, reselect, rememberViewState };

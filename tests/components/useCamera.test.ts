@@ -4,6 +4,7 @@ import { act, renderHook } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
 
 import { useCamera } from "@/components/map/useCamera";
+import { pillarOnScreen } from "@/components/world/scale";
 import type { HudLayout } from "@/components/map/useHudLayout";
 import type { RegionsFeatureCollection } from "@/lib/data/types";
 import type { School } from "@/lib/schools/types";
@@ -120,5 +121,26 @@ describe("useCamera", () => {
     expect(y - layout.insets.top).toBeGreaterThan(room);
     // Still clear of whatever stays along the bottom.
     expect(y).toBeLessThan(layout.size.height - layout.insets.bottom - 24);
+  });
+
+  describe("휴대폰에서 기둥이 선 학교를 고르면", () => {
+    const phone = { ...phoneOf(390, 844), headroom: 90 };
+    const pillarOf = (share: number) => {
+      const { result } = renderHook(() => useCamera(phone, REGIONS, null, false, SCHOOL, 0, "world", true, () => share));
+      const { foot, top } = pillarOnScreen(new WebMercatorViewport({ ...phone.size, ...result.current.cameraViewState! }), { lng: SCHOOL.lng!, lat: SCHOOL.lat! }, share);
+      return { top: top[1] - phone.insets.top, length: foot[1] - top[1], below: phone.size.height - phone.insets.bottom - foot[1] };
+    };
+
+    it.each([0.4, 0.02])("기둥(높이 %s)은 위에 다 보이고 아래에 카드 자리가 남는다", (share) => {
+      const { top, below } = pillarOf(share);
+      expect(top).toBeGreaterThan(0);
+      expect(below).toBeGreaterThan(300);
+    });
+
+    it("화면보다 긴 기둥이면 카드 자리를 먼저 지킨다", () => {
+      const { top, length, below } = pillarOf(1);
+      expect(below).toBeGreaterThan(185);
+      expect(-top / length).toBeLessThan(0.3);
+    });
   });
 });

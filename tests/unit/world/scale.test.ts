@@ -1,0 +1,51 @@
+import { WebMercatorViewport } from "@deck.gl/core";
+import { describe, expect, it } from "vitest";
+import { pillarAt, pillarOnScreen, pillarPixels } from "@/components/world/scale";
+
+const viewport = new WebMercatorViewport({ width: 1200, height: 800, longitude: 127.1, latitude: 35.8, zoom: 9.5, pitch: 45 });
+const middle = { id: "middle", lng: 127.1, lat: 35.8, share: 0.5 };
+const at = (...schools: (typeof middle)[]) => (x: number, y: number) => pillarAt(viewport, schools, (school) => school.share, x, y, 9)?.id ?? null;
+
+describe("pillarOnScreen", () => {
+  it("has the length the scene draws, shortened by the tilt", () => {
+    const { foot, top } = pillarOnScreen(viewport, middle, 1);
+    expect(top[0]).toBeCloseTo(foot[0], 3);
+    expect((foot[1] - top[1]) / (pillarPixels(9.5) * Math.SQRT1_2)).toBeCloseTo(1, 0);
+  });
+
+  it("keeps heights in proportion", () => {
+    const length = (share: number) => { const { foot, top } = pillarOnScreen(viewport, middle, share); return foot[1] - top[1]; };
+    expect(length(0)).toBeCloseTo(0, 6);
+    expect(length(0.1) / length(0.05)).toBeCloseTo(2, 1);
+  });
+});
+
+describe("pillarAt", () => {
+  const { foot, top } = pillarOnScreen(viewport, middle, middle.share);
+
+  it("finds a school anywhere along its pillar, and nothing beside it", () => {
+    const find = at(middle);
+    expect(find(foot[0], foot[1])).toBe("middle");
+    expect(find(foot[0] + 8, (foot[1] + top[1]) / 2)).toBe("middle");
+    expect(find(top[0], top[1])).toBe("middle");
+    expect(find(foot[0] + 25, (foot[1] + top[1]) / 2)).toBeNull();
+    expect(find(top[0], top[1] - 25)).toBeNull();
+  });
+
+  it("takes the pillar in front where two cover each other", () => {
+    const south = { ...middle, id: "south", lat: 35.78, share: 0.9 };
+    expect(at(middle, south)(foot[0], foot[1] - 20)).toBe("south");
+    expect(at(south, middle)(foot[0], foot[1] - 20)).toBe("south");
+  });
+
+  it("takes the nearer of two that stand side by side", () => {
+    const [lng] = viewport.unproject([foot[0] + 14, foot[1]]);
+    const east = { ...middle, id: "east", lng };
+    expect(at(middle, east)(foot[0] + 3, foot[1] - 5)).toBe("middle");
+    expect(at(middle, east)(foot[0] + 11, foot[1] - 5)).toBe("east");
+  });
+
+  it("finds a school without a pillar at its dot", () => {
+    expect(at({ ...middle, share: 0 })(foot[0] + 5, foot[1])).toBe("middle");
+  });
+});

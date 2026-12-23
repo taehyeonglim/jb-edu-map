@@ -1,65 +1,117 @@
 "use client";
 
-import { useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
+import type { WorldAssets } from "./assets";
+import type { MapViewport } from "./cameraSync";
+import { Pace } from "./pace";
 import { STREET_FROM } from "./scale";
-import type { MapViewport, World, WorldSchool } from "./world";
+import type { World, WorldView } from "./world";
 
-export interface WorldHandle { draw(viewport: MapViewport): void }
+export interface WorldHandle {
+  /** Draws the scene for the frame deck.gl is about to draw, so that both always show the same camera. */
+  draw(viewport: MapViewport): void;
+}
 
-const FADE_MS = 700, ARRIVAL_MS = 3200;
+const FADE_MS = 600;
 
-export default function WorldCanvas({ ref, schools, mobile, reduceMotion, roads, viewport, onReady }: {
+/**
+ * The canvas under the map. It has no loop of its own: deck.gl's frames draw
+ * it, and only while something is on its way does it ask deck.gl for more of
+ * them. When nothing moves, nothing is drawn.
+ */
+export default function WorldCanvas(props: {
   ref: Ref<WorldHandle>;
-  schools: readonly WorldSchool[];
+  assets: WorldAssets;
+  /** What to show. A new object starts a change. */
+  view: WorldView;
+  webglOnly: boolean;
   mobile: boolean;
   reduceMotion: boolean;
   /** Whether a road map takes over from the land when zoomed in. */
   roads: boolean;
   viewport: () => MapViewport | undefined;
-  onReady: (backend: string) => void;
+  /** Makes deck.gl draw a frame now. */
+  redraw: () => void;
+  onReady: (backend: World["backend"]) => void;
+  /** The scene cannot be drawn, now or any more. */
+  onFail: () => void;
 }) {
+  const { ref, view, reduceMotion } = props;
   const canvas = useRef<HTMLCanvasElement>(null);
-  const roadsRef = useRef(roads);
-  const drawRef = useRef<WorldHandle["draw"] | null>(null);
-  useImperativeHandle(ref, () => ({ draw: (view) => drawRef.current?.(view) }), []);
+  const world = useRef<World | null>(null);
+  const paint = useRef<WorldHandle["draw"] | null>(null);
+  const latest = useRef(props);
+  useLayoutEffect(() => { latest.current = props; });
+  useImperativeHandle(ref, () => ({ draw: (viewport) => paint.current?.(viewport) }), []);
   const [shown, setShown] = useState(false);
-  useEffect(() => { roadsRef.current = roads; }, [roads]);
+
+  // Once per canvas: the parent gives it a new key when it has to be built differently.
   useEffect(() => {
-    let dropped = false, world: World | null = null, frame = 0, timer = 0, arrival = reduceMotion ? 1 : 0, size = "";
-    const element = canvas.current!;
-    const draw = (view: MapViewport) => {
-      if (!world) return;
+    const element = canvas.current!, { assets, webglOnly, mobile } = latest.current;
+    const pace = new Pace(window.devicePixelRatio, mobile ? 1.5 : 2);
+    let dropped = false, made: World | null = null, timer = 0, frame = 0, size = "", moving = false;
+    let drawnAt: CSSNumberish | null = null;
+    const draw = (viewport: MapViewport) => {
+      if (!made) return;
+      const { roads } = latest.current, over = roads && viewport.zoom >= STREET_FROM;
       // Under the map while it carries the land; laid over it as pure light once the road map comes in.
-      const over = roadsRef.current && view.zoom >= STREET_FROM;
       element.style.zIndex = over ? "1" : "";
       element.style.mixBlendMode = over ? "screen" : "";
-      const ratio = Math.min(window.devicePixelRatio || 1, mobile ? 1.5 : 2), next = `${view.width}x${view.height}@${ratio}`;
-      if (next !== size) { size = next; world.resize(view.width, view.height, ratio); }
-      world.render(view, arrival, roadsRef.current);
+      const next = `${viewport.width}x${viewport.height}@${pace.ratio}`;
+      if (next !== size) { size = next; made.resize(viewport.width, viewport.height, pace.ratio); }
+      drawnAt = document.timeline.currentTime;
+      moving = made.render(viewport, performance.now(), roads);
+      if (moving && !frame) frame = requestAnimationFrame(step);
     };
-    const drawNow = () => { const view = viewport(); if (view) draw(view); };
+    const step = (now: number) => {
+      frame = 0;
+      pace.frame(now);
+      // A moving camera has drawn this frame already.
+      if (drawnAt !== document.timeline.currentTime) latest.current.redraw();
+      if (!moving) pace.pause();
+      else if (!frame) frame = requestAnimationFrame(step);
+    };
     void (async () => {
       const { loadWorld } = await import("./world");
-      const made = await loadWorld({ canvas: element, schools, compact: mobile, forceWebGL: new URLSearchParams(window.location.search).get("world") === "gl" });
-      if (dropped) { made.dispose(); return; }
-      world = made;
+      if (dropped) return;
+      const next = await loadWorld({ canvas: element, assets, forceWebGL: webglOnly, compact: mobile, onLost: () => latest.current.onFail() });
+      if (dropped) return next.dispose();
+      made = next;
+      const first = latest.current.view;
+      let lights = made.show(first, performance.now(), latest.current.reduceMotion);
       // The first frame compiles every shader. Keep it hidden, or the lights would land unseen.
-      drawNow();
+      const viewport = latest.current.viewport();
+      if (viewport) draw(viewport);
       await made.settled();
       if (dropped) return;
-      drawRef.current = draw;
-      const start = performance.now();
-      const step = (now: number) => {
-        arrival = reduceMotion ? 1 : Math.min(1, Math.max(0, now - start) / ARRIVAL_MS);
-        drawNow();
-        if (arrival < 1) frame = requestAnimationFrame(step);
-      };
-      step(start);
+      if (latest.current.view !== first) lights = made.show(latest.current.view, performance.now(), latest.current.reduceMotion);
+      element.dataset.lights = String(lights);
+      world.current = made;
+      paint.current = draw;
+      made.begin(performance.now());
+      latest.current.redraw();
       setShown(true);
-      timer = window.setTimeout(() => onReady(made.backend), reduceMotion ? 0 : FADE_MS);
-    })().catch((error: unknown) => console.warn("world scene unavailable", error));
-    return () => { dropped = true; cancelAnimationFrame(frame); clearTimeout(timer); drawRef.current = null; world?.dispose(); };
-  }, [schools, mobile, reduceMotion, viewport, onReady]);
+      timer = window.setTimeout(() => latest.current.onReady(next.backend), latest.current.reduceMotion ? 0 : FADE_MS);
+    })().catch((error: unknown) => {
+      if (dropped) return;
+      console.warn("city scene unavailable", error);
+      latest.current.onFail();
+    });
+    return () => {
+      dropped = true;
+      cancelAnimationFrame(frame);
+      clearTimeout(timer);
+      world.current = paint.current = null;
+      made?.dispose();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!world.current) return;
+    canvas.current!.dataset.lights = String(world.current.show(view, performance.now(), latest.current.reduceMotion));
+    latest.current.redraw();
+  }, [view]);
+
   const fade = { opacity: shown ? 1 : 0, transitionDuration: `${reduceMotion ? 0 : FADE_MS}ms` };
   return (
     <>

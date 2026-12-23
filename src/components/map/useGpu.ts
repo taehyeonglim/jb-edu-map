@@ -17,6 +17,7 @@ export function useGpu(containerRef: RefObject<HTMLElement | null>) {
     const container = containerRef.current;
     if (!container) return;
     const onLost = (event: Event) => {
+      if ((event.target as Element).id !== "deckgl-overlay") return;
       event.preventDefault();
       setContextLost(true);
     };

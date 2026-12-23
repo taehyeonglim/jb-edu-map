@@ -10,6 +10,7 @@ import {
 } from "@/lib/geo/regions";
 import {
   bboxOf,
+  outlineOf,
   ringsOf,
   splitRegionIslands,
   unionBbox,
@@ -249,5 +250,24 @@ describe("splitRegionIslands", () => {
     // 52130's own largest part (1x1=1) wins for 52130, regardless of any
     // other region's absolute size.
     expect(main.features[0].geometry).toEqual({ type: "Polygon", coordinates: [square(0, 0, 1)] });
+  });
+});
+
+describe("outlineOf", () => {
+  const square = (x: number, y: number, side: number): RegionFeature => ({
+    type: "Feature",
+    properties: { code: "52110", name: "", bbox: [x, y, x + side, y + side], labelPoint: [x, y] },
+    geometry: { type: "Polygon", coordinates: [[[x, y], [x + side, y], [x + side, y + side], [x, y + side], [x, y]]] },
+  });
+
+  it("walks around everything, straight across the bays, in short steps", () => {
+    const outline = outlineOf([square(0, 0, 1), square(3, 3, 1)], 0.5);
+    // The two squares leave the corners (4,0) and (0,4) empty, unlike their bounding box.
+    expect(outline.some(([x, y]) => x > 3 && y < 1)).toBe(false);
+    for (const corner of [[0, 0], [1, 0], [4, 3], [4, 4], [3, 4], [0, 1]]) expect(outline).toContainEqual(corner);
+    outline.forEach(([x, y], i) => {
+      const [nextX, nextY] = outline[(i + 1) % outline.length];
+      expect(Math.hypot(nextX - x, nextY - y)).toBeLessThanOrEqual(0.5 + 1e-9);
+    });
   });
 });

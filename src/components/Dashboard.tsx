@@ -185,6 +185,11 @@ function DashboardInner({
     }
     return filterSchools(base, { name, level, regionCode: null });
   }, [issueModel, filteredSchools, bundle, name, level]);
+  // The city scene dims the other 시군 instead of putting their lights out.
+  const provinceSchools = useMemo(
+    () => (issueModel || !regionCode ? mapSchools : filterSchools(bundle.schools.schools, { name, level, regionCode: null })),
+    [issueModel, regionCode, mapSchools, bundle.schools, name, level],
+  );
   const selectedSchool = useMemo(() => {
     const shown = mapSchools.find((s) => s.id === highlightedSchoolId);
     if (shown || !highlightedSchoolId || !history) return shown ?? null;
@@ -516,6 +521,7 @@ function DashboardInner({
             onHighlightSchool={selectSchool}
             onSchoolStatistics={showStatistics}
             schools={mapSchools}
+            provinceSchools={provinceSchools}
             compareCode={compareRegion}
             emphasizeZero={zeroEntrants}
             schoolFocusNonce={schoolFocusNonce}

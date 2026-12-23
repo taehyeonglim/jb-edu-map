@@ -6,6 +6,12 @@ import { MapView, type MapViewState, type ViewStateChangeParameters } from "@dec
 import { DarkGlassTheme, ResetViewWidget, ZoomWidget } from "@deck.gl/widgets";
 import "@deck.gl/widgets/stylesheet.css";
 
+import type { MapViewport } from "@/components/world/cameraSync";
+import { marksFor, placeKey } from "@/components/world/marks";
+import { STREET_FROM } from "@/components/world/scale";
+import { useTurnover } from "@/components/world/useTurnover";
+import { useWorld } from "@/components/world/useWorld";
+import WorldCanvas, { type WorldHandle } from "@/components/world/WorldCanvas";
 import { useBundle } from "@/lib/data/DataProvider";
 import type { RegionCode } from "@/lib/geo/regions";
 import { useYear } from "@/lib/history/YearProvider";
@@ -13,8 +19,8 @@ import { indicatorById } from "@/lib/indicators/registry";
 import type { EducationIssuesFile, IssueMapModel } from "@/lib/issues/types";
 import { buildMapMetric, metricSchoolLabel, metricSchoolLabelCharset, type MapMetricSpec } from "@/lib/mapMetrics";
 import { ACTIVE_PROFILE } from "@/lib/profiles";
-import { chartHeight, chartMaximum, schoolChartMetric } from "@/lib/schools/chart";
-import { hasCoordinates } from "@/lib/schools/filter";
+import { chartHeight, schoolChartMetric } from "@/lib/schools/chart";
+import { hasCoordinates, type PositionedSchool } from "@/lib/schools/filter";
 import type { School } from "@/lib/schools/types";
 import { HUD_THEME, THEME } from "@/lib/theme";
 import { useReducedMotion } from "@/lib/useReducedMotion";
@@ -24,7 +30,7 @@ import ContextLostNotice from "./ContextLostNotice";
 import { makeMapLayers } from "./layers/mapLayers";
 import MapLegend from "./MapLegend";
 import MapOverlay from "./MapOverlay";
-import { scenePitch } from "./scene";
+import { scenePitch, type Look } from "./scene";
 import SchoolHud from "./SchoolHud";
 import { useBuildings } from "./useBuildings";
 import { useCamera } from "./useCamera";
@@ -44,6 +50,12 @@ import { SCHOOL_LABEL_MIN_ZOOM, useVisibleLabels } from "./useVisibleLabels";
 
 /** No "기준일" and no date here: both belong to the statistics, not to the tiles below them. */
 const BASEMAP_ATTRIBUTION = "배경지도 © 국토교통부 브이월드(VWorld)";
+/** The full wording of the providers is in the README; the map has room for the names. */
+const TERRAIN_ATTRIBUTION = "지형 음영: Mapzen Terrain Tiles(USGS·NOAA) 가공";
+/** Pillars rise above the ground that the camera frames. */
+const PILLAR_ROOM = { desktop: 64, phone: 90 };
+/** Farther out than this, a hint about buildings would only be in the way of the scene. */
+const BUILDINGS_HINT_FROM = 11;
 
 // Module constants: a new object on every render would make deck.gl and React compare for nothing.
 const VIEW = new MapView();
@@ -59,6 +71,9 @@ const WIDGET_THEME_STYLE: CSSProperties = {
   "--button-shadow": "0 0 18px rgba(67,207,224,.08)",
 } as CSSProperties;
 
+/** Without a level of its own, the map lets the light of the scene in between its canvas and its buttons. */
+const BETWEEN = { zIndex: "auto" };
+
 const getCursor = ({ isDragging, isHovering }: { isDragging: boolean; isHovering: boolean }) =>
   isDragging ? "grabbing" : isHovering ? "pointer" : "grab";
 
@@ -69,6 +84,8 @@ export interface DeckMapProps {
   issueModel?: IssueMapModel | null;
   schoolFacts?: EducationIssuesFile | null;
   schools?: School[];
+  /** The same without the filter by 시군. The city scene dims the others instead of dropping them. */
+  provinceSchools?: School[];
   schoolFocusNonce?: number;
   statisticsVisible?: boolean;
   interactionBlocked?: boolean;
@@ -98,6 +115,7 @@ export default function DeckMap({
   onHighlightSchool,
   onSchoolStatistics,
   schools,
+  provinceSchools,
   schoolFocusNonce = 0,
   statisticsVisible = false,
   interactionBlocked = false,
@@ -118,6 +136,8 @@ export default function DeckMap({
   const hudLayout = useHudLayout(containerRef);
   const gpu = useGpu(containerRef);
   const { scene, setScene, enabled: sceneChoice } = useScene();
+  const world = useWorld(scene === "city");
+  const look: Look = world.on ? "world" : scene;
 
   // ---- what is measured
   const metric = useMemo(
@@ -128,11 +148,6 @@ export default function DeckMap({
     () => schoolChartMetric(indicatorId, issueModel?.metric, schoolFacts),
     [indicatorId, issueModel, schoolFacts],
   );
-  // One scale for every survey, so that columns really shrink while the years play.
-  const chartMax = useMemo(
-    () => (!chartMetric ? 0 : issueModel ? chartMaximum(bundle.schools.schools, chartMetric) : metric.maximum),
-    [bundle.schools, chartMetric, issueModel, metric],
-  );
   const positionedSchools = useMemo(
     () => (schools ?? bundle.schools.schools).filter(hasCoordinates),
     [schools, bundle.schools],
@@ -141,10 +156,38 @@ export default function DeckMap({
   const { schoolChart } = settings;
   const pointsVisible = metric.kind !== "region" || settings.showContextSchools;
 
+  // ---- the city scene
+  const worldRef = useRef<WorldHandle | null>(null);
+  const view = useMemo(() => world.on ? {
+    marks: marksFor({
+      metric, chart: schoolChart, selectedCode, compareCode, chosenId: highlightedSchoolId,
+      schools: provinceSchools?.filter(hasCoordinates) ?? positionedSchools,
+    }),
+    selectedCode, compareCode,
+  } : null, [world.on, metric, schoolChart, selectedCode, compareCode, highlightedSchoolId, provinceSchools, positionedSchools]);
+  const raised = view && view.marks.kind !== "none" ? view.marks.kind : null;
+  const pillarShare = useMemo(() => {
+    if (!view) return null;
+    const { peak, reach, schools: marks } = view.marks;
+    const shares = new Map(marks.map(({ key, value }) => [key, Math.min(1, value / peak) * reach]));
+    return (school: PositionedSchool) => shares.get(placeKey(school)) ?? 0;
+  }, [view]);
+  const currentViewport = useCallback(() => deckRef.current?.deck?.getViewports()[0] as unknown as MapViewport | undefined, []);
+  const redraw = useCallback(() => { deckRef.current?.deck?.redraw("city scene"); }, []);
+  // Always a function: deck.gl calls it without asking, so undefined would break the map.
+  const onBeforeRender = useCallback(() => {
+    const viewport = worldRef.current && currentViewport();
+    if (viewport) worldRef.current?.draw(viewport);
+  }, [currentViewport]);
+
   // ---- camera and choosing
   // `regions`, not `regionsMain`: its bbox covers the islands too, so none is cut off.
+  const cameraLayout = useMemo(
+    () => (world.on && hudLayout ? { ...hudLayout, headroom: mobile ? PILLAR_ROOM.phone : PILLAR_ROOM.desktop } : hudLayout),
+    [world.on, hudLayout, mobile],
+  );
   const { overview, cameraViewState, reselect, rememberViewState } = useCamera(
-    hudLayout, bundle.regions, selectedCode, reduceMotion, selectedSchool, schoolFocusNonce, scene, mobile,
+    cameraLayout, bundle.regions, selectedCode, reduceMotion, selectedSchool, schoolFocusNonce, look, mobile, pillarShare,
   );
   // 지도 설정 closes by itself when another school is chosen.
   const [settingsPanel, setSettingsPanel] = useState({ schoolId: highlightedSchoolId, open: false });
@@ -154,9 +197,10 @@ export default function DeckMap({
     (id: string) => { setSettingsOpen(false); onHighlightSchool(id, "map"); },
     [onHighlightSchool, setSettingsOpen],
   );
-  const { selectRegion, onDeckClick, pressHandlers } = useSchoolPicking({
+  const { selectRegion, onDeckClick, pressHandlers, pillarUnder } = useSchoolPicking({
     deckRef,
     schools: positionedSchools,
+    pillarShare,
     mobile,
     // On the plain overview a press chooses the 시군 first, then a school in it.
     schoolsFirst: selectedCode !== null || schoolChart !== "auto",
@@ -179,7 +223,7 @@ export default function DeckMap({
   const characterSet = useMemo(() => Array.from(mapCharset), [mapCharset]);
   const { fontReady, fontFamily } = useFontGate(mapCharset);
   const schoolText = useCallback((school: School) => metricSchoolLabel(metric, school), [metric]);
-  const getTooltip = useMapTooltip(texts.tooltipLines, chartMetric);
+  const getTooltip = useMapTooltip(texts.tooltipLines, chartMetric, pillarUnder);
   const { handleWrapperKeyDown } = useRegionKeyboardNav({
     disabled: interactionBlocked,
     orderedCodes: texts.orderedCodes,
@@ -199,28 +243,30 @@ export default function DeckMap({
     selectRegion,
   });
   const onViewStateChange = useCallback(<T extends MapViewState>({ viewState }: ViewStateChangeParameters<T>) => {
-    const next = { ...viewState, bearing: 0, pitch: scenePitch(scene, viewState.zoom, mobile) };
+    const next = { ...viewState, bearing: 0, pitch: scenePitch(look, viewState.zoom, mobile) };
     rememberViewState(next);
     noteZoom(next.zoom);
     return next;
-  }, [rememberViewState, noteZoom, scene, mobile]);
+  }, [rememberViewState, noteZoom, look, mobile]);
 
   // ---- what is drawn
-  const densityWanted = schoolChart === "auto" && metric.kind === "density" && zoom < 13;
+  const densityWanted = !world.on && schoolChart === "auto" && metric.kind === "density" && zoom < 13;
   const densityVisible = densityWanted && gpu.heatmapSupported === true;
   // Waiting for the device must not show another legend first: it is twice as
   // tall, and shrinking a second later shifts everything measured against it.
   const densityLegend = densityWanted && gpu.heatmapSupported !== false;
-  const columnsVisible = scene === "city" && schoolChart === "columns" && chartMetric !== null;
+  const columnsVisible = !world.on && scene === "city" && schoolChart === "columns" && chartMetric !== null;
   const heightOfSchool = useCallback(
-    (school: School) => columnsVisible && chartMetric ? chartHeight(chartMetric.value(school), chartMax, zoom, chartMetric.heightMode) : 0,
-    [columnsVisible, chartMetric, chartMax, zoom],
+    // One scale for every survey, so that columns really shrink while the years play.
+    (school: School) => columnsVisible && chartMetric ? chartHeight(chartMetric.value(school), metric.maximum, zoom, chartMetric.heightMode) : 0,
+    [columnsVisible, chartMetric, metric, zoom],
   );
   const schoolLabelsVisible = pointsVisible && settings.showSchoolNames && (zoom >= SCHOOL_LABEL_MIN_ZOOM || !!highlightedSchoolId);
-  // `labelPoint` already carries the manual nudges of data/manual/label-offsets.json.
+  // `labelPoint` already carries the manual nudges of data/manual/label-offsets.json. The scene has places clear of the pillars.
+  const labelPlaces = world.on ? world.assets?.labels : undefined;
   const regionLabels = useMemo(
-    () => bundle.regionsMain.features.map(({ properties: { code, name, labelPoint } }) => ({ code, name, position: labelPoint })),
-    [bundle.regionsMain],
+    () => bundle.regionsMain.features.map(({ properties: { code, name, labelPoint } }) => ({ code, name, position: labelPlaces?.[code] ?? labelPoint })),
+    [bundle.regionsMain, labelPlaces],
   );
   const visibleLabels = useVisibleLabels({
     viewport: labelViewport, fontReady, fontFamily, zoom,
@@ -229,13 +275,19 @@ export default function DeckMap({
   });
   const buildings = useBuildings({ enabled: sceneChoice, scene, zoom, mobile, issueActive: !!issueModel });
   const emd = useEmdBoundaries(selectedCode, settings.emdEnabled);
+  // Constant without the scene, so the plain map rebuilds its layers no more often than it has to.
+  const worldZoom = world.on ? zoom : 0;
+  const worldLayers = useMemo(
+    () => (world.on ? { zoom: worldZoom, ready: world.backend !== null, raised: raised !== null } : null),
+    [world.on, worldZoom, world.backend, raised],
+  );
 
   const layers = useMemo(() => makeMapLayers({
     indicatorId, metric, regions: bundle.regions, selectedCode, compareCode,
     schools: positionedSchools, highlightedSchoolId, issueModel, schoolFacts, emphasizeZero,
     basemap: settings.basemap, basemapLayer: settings.basemapLayer, buildingLayer: buildings.layer,
     emd: settings.emdEnabled && selectedCode ? emd : null,
-    densityVisible, columnsVisible, pointsVisible, sizedPoints: schoolChart === "auto", heightOfSchool, mobile,
+    densityVisible, columnsVisible, pointsVisible, sizedPoints: schoolChart === "auto", heightOfSchool, world: worldLayers, mobile,
     labels: fontReady ? {
       ...visibleLabels, schoolsVisible: schoolLabelsVisible,
       regionText: texts.labelText, schoolText, priorityOf: texts.priorityOf, fontFamily, characterSet,
@@ -245,7 +297,7 @@ export default function DeckMap({
     indicatorId, metric, bundle.regions, selectedCode, compareCode,
     positionedSchools, highlightedSchoolId, issueModel, schoolFacts, emphasizeZero,
     settings.basemap, settings.basemapLayer, buildings.layer, settings.emdEnabled, emd,
-    densityVisible, columnsVisible, pointsVisible, schoolChart, heightOfSchool, mobile,
+    densityVisible, columnsVisible, pointsVisible, schoolChart, heightOfSchool, worldLayers, mobile,
     fontReady, visibleLabels, schoolLabelsVisible, texts.labelText, schoolText, texts.priorityOf, fontFamily, characterSet,
     selectRegion, selectSchool,
   ]);
@@ -256,6 +308,8 @@ export default function DeckMap({
     new ResetViewWidget({ id: "reset-view", placement: "bottom-left", label: "전체보기", initialViewState: overview ?? undefined }),
     new ZoomWidget({ id: "zoom", placement: "bottom-left", zoomInLabel: "확대", zoomOutLabel: "축소" }),
   ], [overview]);
+
+  const turnover = useTurnover(indicatorId, selectedCode, raised === "lights" && !issueModel && world.backend !== null);
 
   const reopenFlat = () => {
     setScene("flat");
@@ -278,7 +332,24 @@ export default function DeckMap({
       {...pressHandlers}
       // Only the font itself. Labels are really on screen at data-labels-ready (see useRenderSignals).
       data-font-ready={fontReady ? "true" : undefined}
+      data-world={world.on ? world.backend ?? "loading" : "off"}
     >
+      {view && world.assets && labelViewport && (
+        <WorldCanvas
+          key={mobile ? "phone" : "desktop"}
+          ref={worldRef}
+          assets={world.assets}
+          view={view}
+          webglOnly={world.webglOnly}
+          mobile={mobile}
+          reduceMotion={reduceMotion}
+          roads={settings.basemap !== "off"}
+          viewport={currentViewport}
+          redraw={redraw}
+          onReady={world.onReady}
+          onFail={world.onFail}
+        />
+      )}
       {cameraViewState && (
         <DeckGL
           ref={deckRef}
@@ -287,8 +358,10 @@ export default function DeckMap({
           controller={interactionBlocked ? false : { ...CONTROLLER, maxBounds: undefined }}
           layers={layers}
           widgets={widgets}
+          style={BETWEEN}
           getTooltip={getTooltip}
           getCursor={getCursor}
+          onBeforeRender={onBeforeRender}
           onAfterRender={onAfterRender}
           onClick={onDeckClick}
           onViewStateChange={onViewStateChange}
@@ -304,6 +377,7 @@ export default function DeckMap({
           viewport={labelViewport}
           metric={metric}
           obstacles={hudLayout?.obstacles}
+          pillarShare={hasCoordinates(selectedSchool) ? pillarShare?.(selectedSchool) : undefined}
           onClose={() => onHighlightSchool(null)}
           onStatistics={onSchoolStatistics}
         />
@@ -311,10 +385,11 @@ export default function DeckMap({
       <MapLegend
         key={highlightedSchoolId ?? "overview"}
         metric={metric}
+        raised={raised}
+        turnover={turnover}
         scene={scene}
         schoolChart={schoolChart}
         chartMetric={chartMetric}
-        chartMax={chartMax}
         years={years}
         issue={!!issueModel}
         zoom={zoom}
@@ -330,9 +405,9 @@ export default function DeckMap({
         expanded={settingsOpen}
         onExpandedChange={setSettingsOpen}
         items={settings.items}
-        attribution={settings.basemap !== "off" ? BASEMAP_ATTRIBUTION : undefined}
+        attribution={world.on && (zoom < STREET_FROM || settings.basemap === "off") ? TERRAIN_ATTRIBUTION : settings.basemap !== "off" ? BASEMAP_ATTRIBUTION : undefined}
       >
-        {scene === "city" && (
+        {scene === "city" && !(world.on && zoom < BUILDINGS_HINT_FROM) && (
           <BuildingStatus visible={buildings.visible} fetchedAt={buildings.fetchedAt} incomplete={buildings.incomplete} onRetry={buildings.retry} />
         )}
       </MapOverlay>

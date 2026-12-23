@@ -6,7 +6,7 @@
 import type { DataBundle } from "../data/types";
 import type { EducationIssuesFile, SchoolIssueFacts } from "../issues/types";
 import type { School } from "../schools/types";
-import type { ClosedSchool, SchoolHistory, SchoolHistoryFile } from "./types";
+import type { ClosedSchool, SchoolHistory, SchoolHistoryFile, YearlyField } from "./types";
 
 function yearIndex(history: SchoolHistoryFile, year: number): number {
   const index = history.years.indexOf(year);
@@ -61,6 +61,19 @@ export function absentSchool(schools: readonly School[], history: SchoolHistoryF
 
 export function historyOf(history: SchoolHistoryFile, id: string): SchoolHistory | null {
   return history.schools[id] ?? history.closed.find((school) => school.id === id) ?? null;
+}
+
+/** What the schools, or those `among` them, lost and gained between two surveys, added up school by school. The totals only tell the difference of the two. */
+export function turnover(history: SchoolHistoryFile, field: YearlyField, from: number, to: number, among?: ReadonlySet<string>): { gone: number; come: number } {
+  const [before, after] = [yearIndex(history, from), yearIndex(history, to)];
+  const sum = { gone: 0, come: 0 };
+  for (const [id, school] of [...Object.entries(history.schools), ...history.closed.map((one) => [one.id, one] as const)]) {
+    if (among && !among.has(id)) continue;
+    const change = (school[field][after] ?? 0) - (school[field][before] ?? 0);
+    if (change < 0) sum.gone -= change;
+    else sum.come += change;
+  }
+  return sum;
 }
 
 /** What was different about a school in earlier surveys, for its card on the newest one. */

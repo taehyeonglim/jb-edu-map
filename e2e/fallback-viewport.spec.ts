@@ -12,7 +12,7 @@ test("모바일에서도 지도와 학교 검색을 사용하고 선택 후 패�
   await expect(page.locator('[data-map-ready="true"]')).toBeAttached({
     timeout: 20000,
   });
-  await expect(page.locator("canvas")).toBeVisible();
+  await expect(page.locator("#deckgl-overlay")).toBeVisible();
   await expect(page.getByTestId("map-fallback-reason")).toHaveCount(0);
   await page.getByRole("button", { name: "학교·통계", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "학교 탐색 및 시군 통계" });

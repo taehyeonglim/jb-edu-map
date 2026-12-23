@@ -12,7 +12,7 @@ test("폐교 지표: /?indicator=closed_schools 진입 → 범례 라벨 → 시
   await page.goto("/?indicator=closed_schools&region=52130");
   await openPanel(page);
     await page.getByRole("tab", { name: "시군 통계" }).click();
-  await expect(page.locator("canvas")).toBeVisible({ timeout: 15000 });
+  await expect(page.locator("#deckgl-overlay")).toBeVisible({ timeout: 15000 });
   await expect(page.locator('[data-map-ready="true"]')).toBeAttached({ timeout: 20000 });
 
   await expect(page.getByTestId("legend-indicator-label")).toHaveText("폐교 수(등재)");

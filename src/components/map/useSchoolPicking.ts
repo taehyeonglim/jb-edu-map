@@ -1,21 +1,26 @@
 "use client";
 
 import { useCallback, useMemo, useRef, type MouseEvent, type PointerEvent, type RefObject } from "react";
-import type { Deck, PickingInfo, Viewport } from "@deck.gl/core";
+import type { Deck, PickingInfo, Viewport, WebMercatorViewport } from "@deck.gl/core";
 import type { DeckGLRef } from "@deck.gl/react";
 
+import { pillarAt } from "@/components/world/scale";
 import { isRegionCode, type RegionCode } from "@/lib/geo/regions";
 import type { PositionedSchool } from "@/lib/schools/filter";
 import { recordE2eEvent } from "./e2eBridge";
 
 /** A press that moves further than this many pixels is a drag. */
 const DRAG_PX = 6;
+/** From this zoom on single pillars stand far enough apart to be pressed without choosing a 시군 first. */
+const PRESS_PILLARS_FROM = 9.6;
 const onMapCanvas = (target: EventTarget) => target instanceof HTMLCanvasElement && target.id === "deckgl-overlay";
 
 /** Turns presses on the map into a chosen school or 시군. */
-export function useSchoolPicking({ deckRef, schools, mobile, schoolsFirst, pointsVisible, blocked, selectedCode, onSelectRegion, onSelectSchool, reselect }: {
+export function useSchoolPicking({ deckRef, schools, pillarShare, mobile, schoolsFirst, pointsVisible, blocked, selectedCode, onSelectRegion, onSelectSchool, reselect }: {
   deckRef: RefObject<DeckGLRef | null>;
   schools: readonly PositionedSchool[];
+  /** Share of the full height that the city scene gives a school. Null when deck.gl draws the schools itself. */
+  pillarShare: ((school: PositionedSchool) => number) | null;
   mobile: boolean;
   /** A press near a school chooses it, not the 시군 it stands in. */
   schoolsFirst: boolean;
@@ -31,6 +36,8 @@ export function useSchoolPicking({ deckRef, schools, mobile, schoolsFirst, point
   const nearbySchoolId = useCallback((x: number, y: number, viewport?: Viewport, deck?: Deck | null) => {
     if (!pointsVisible) return null;
     const radius = mobile ? 14 : 9;
+    // Not in any deck.gl layer: pressed anywhere along its height, not only at its foot.
+    if (pillarShare) return viewport ? pillarAt(viewport as WebMercatorViewport, schools, pillarShare, x, y, radius)?.id ?? null : null;
     const hit = deck?.pickObject({ x, y, radius, layerIds: ["schools", "school-columns", "schools-special"] });
     const id = (hit?.object as { id?: string } | undefined)?.id;
     if (id) return id;
@@ -42,12 +49,17 @@ export function useSchoolPicking({ deckRef, schools, mobile, schoolsFirst, point
       if (distance <= radius && (!closest || distance < closest.distance)) closest = { id: school.id, distance };
     }
     return closest?.id ?? null;
-  }, [mobile, schools, pointsVisible]);
+  }, [mobile, schools, pillarShare, pointsVisible]);
+
+  const schoolsFirstIn = useCallback(
+    (viewport?: Viewport) => schoolsFirst || (pillarShare !== null && (viewport?.zoom ?? 0) >= PRESS_PILLARS_FROM),
+    [schoolsFirst, pillarShare],
+  );
 
   const selectRegion = useCallback((code: string, info?: PickingInfo) => {
     if (!isRegionCode(code)) return;
     // A press a few pixels beside a school dot lands on the 시군 below it.
-    if (info && schoolsFirst) {
+    if (info && schoolsFirstIn(info.viewport)) {
       const schoolId = nearbySchoolId(info.x, info.y, info.viewport, info.layer?.context.deck);
       if (schoolId) return onSelectSchool(schoolId);
     }
@@ -55,7 +67,7 @@ export function useSchoolPicking({ deckRef, schools, mobile, schoolsFirst, point
     // Choosing the same 시군 again changes nothing in the address, so the camera is sent back by hand.
     if (code === selectedCode) reselect();
     else onSelectRegion(code);
-  }, [schoolsFirst, nearbySchoolId, onSelectSchool, selectedCode, reselect, onSelectRegion]);
+  }, [schoolsFirstIn, nearbySchoolId, onSelectSchool, selectedCode, reselect, onSelectRegion]);
 
   const press = useRef<{ x: number; y: number; id: number; moved: boolean; handled: boolean } | null>(null);
 
@@ -68,10 +80,10 @@ export function useSchoolPicking({ deckRef, schools, mobile, schoolsFirst, point
       picked: info.picked,
     });
     if (info.picked) return;
-    const schoolId = schoolsFirst ? nearbySchoolId(info.x, info.y, info.viewport, deckRef.current?.deck) : null;
+    const schoolId = schoolsFirstIn(info.viewport) ? nearbySchoolId(info.x, info.y, info.viewport, deckRef.current?.deck) : null;
     if (schoolId) onSelectSchool(schoolId);
     else if (selectedCode !== null) onSelectRegion(null);
-  }, [deckRef, schoolsFirst, nearbySchoolId, onSelectSchool, selectedCode, onSelectRegion]);
+  }, [deckRef, schoolsFirstIn, nearbySchoolId, onSelectSchool, selectedCode, onSelectRegion]);
 
   /**
    * deck.gl's tap recognizer can miss a slow press or a busy GPU frame. The
@@ -92,14 +104,21 @@ export function useSchoolPicking({ deckRef, schools, mobile, schoolsFirst, point
     onClickCapture(event: MouseEvent<HTMLElement>) {
       const start = press.current;
       press.current = null;
-      if (!start || start.handled || start.moved || blocked || !schoolsFirst || event.button !== 0 || !onMapCanvas(event.target)) return;
+      if (!start || start.handled || start.moved || blocked || event.button !== 0 || !onMapCanvas(event.target)) return;
       if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > DRAG_PX) return;
       const bounds = event.currentTarget.getBoundingClientRect();
-      const deck = deckRef.current?.deck;
-      const schoolId = nearbySchoolId(event.clientX - bounds.left, event.clientY - bounds.top, deck?.getViewports()[0], deck);
+      const deck = deckRef.current?.deck, viewport = deck?.getViewports()[0];
+      if (!schoolsFirstIn(viewport)) return;
+      const schoolId = nearbySchoolId(event.clientX - bounds.left, event.clientY - bounds.top, viewport, deck);
       if (schoolId) onSelectSchool(schoolId);
     },
-  }), [blocked, deckRef, nearbySchoolId, onSelectSchool, schoolsFirst]);
+  }), [blocked, deckRef, nearbySchoolId, onSelectSchool, schoolsFirstIn]);
 
-  return { selectRegion, onDeckClick, pressHandlers };
+  /** The school a press here would choose in the city scene, for its tooltip. */
+  const pillarUnder = useCallback((info: PickingInfo) => {
+    const id = pillarShare && schoolsFirstIn(info.viewport) ? nearbySchoolId(info.x, info.y, info.viewport) : null;
+    return id ? schools.find((school) => school.id === id) ?? null : null;
+  }, [pillarShare, schoolsFirstIn, nearbySchoolId, schools]);
+
+  return { selectRegion, onDeckClick, pressHandlers, pillarUnder };
 }

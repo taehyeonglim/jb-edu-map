@@ -14,7 +14,7 @@ test("switching the indicator updates the legend, with no console errors", async
   await page.goto("/");
   await openPanel(page);
     await page.getByRole("tab", { name: "시군 통계" }).click();
-  await expect(page.locator("canvas")).toBeVisible({ timeout: 15000 });
+  await expect(page.locator("#deckgl-overlay")).toBeVisible({ timeout: 15000 });
   await expect(page.locator('[data-map-ready="true"]')).toBeAttached({ timeout: 20000 });
 
   // Default indicator (DEFAULT_INDICATOR_ID = students_total, label "학생수").

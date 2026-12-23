@@ -29,7 +29,8 @@ for (const { width, height, share } of SCREENS) {
       >;
       const map = document.querySelector("#school-map")!.getBoundingClientRect();
       const viewport = window.__jbmap!.deck.getViewports()[0];
-      const box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+      const legend = document.querySelector('[data-map-obstacle="legend"]')!.getBoundingClientRect();
+      const box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity, behindLegend: 0 };
       for (const { geometry } of features)
         for (const polygon of geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates)
           for (const point of polygon[0]) {
@@ -38,20 +39,17 @@ for (const { width, height, share } of SCREENS) {
             box.right = Math.max(box.right, map.left + x);
             box.top = Math.min(box.top, map.top + y);
             box.bottom = Math.max(box.bottom, map.top + y);
+            if (map.left + x > legend.left && map.top + y > legend.top) box.behindLegend++;
           }
       return box;
     });
     const header = (await page.locator('[data-map-obstacle="header"]').boundingBox())!;
-    const legend = (await page.locator('[data-map-obstacle="legend"]').boundingBox())!;
 
     expect(province.left).toBeGreaterThanOrEqual(0);
     expect(province.right).toBeLessThanOrEqual(width);
     expect(province.top).toBeGreaterThanOrEqual(header.y + header.height);
     expect(province.bottom).toBeLessThanOrEqual(height);
-    expect(
-      province.right <= legend.x || province.bottom <= legend.y,
-      "범례가 전북을 가린다",
-    ).toBe(true);
+    expect(province.behindLegend, "범례 뒤로 들어간 경계점").toBe(0);
     expect((province.right - province.left) / width).toBeGreaterThan(share);
 
     const first = await camera();

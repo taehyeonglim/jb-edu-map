@@ -86,22 +86,40 @@ export interface FitViewOptions {
   maxZoom: number;
   /** Canvas space covered by controls on each side. Defaults to none. */
   insets?: MapInsets;
+  /** A card in the bottom-right corner of that area. No point may end up behind it. */
+  corner?: Pick<HudRect, "left" | "top">;
 }
 
 type FitResult = { longitude: number; latitude: number; zoom: number };
 
 const NO_INSETS: MapInsets = { top: 0, right: 0, bottom: 0, left: 0 };
 
-function projectedBox(viewport: WebMercatorViewport, points: readonly FitPoint[]) {
+type Pixel = [number, number];
+
+function boxAround(pixels: readonly Pixel[]) {
   const box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
-  for (const point of points) {
-    const [x, y] = viewport.project([point[0], point[1], point[2] ?? 0]);
+  for (const [x, y] of pixels) {
     box.left = Math.min(box.left, x);
     box.right = Math.max(box.right, x);
     box.top = Math.min(box.top, y);
     box.bottom = Math.max(box.bottom, y);
   }
   return box;
+}
+
+/**
+ * The shortest way left and up that brings every pixel out from behind the
+ * corner card, going no further than `room`. Null when there is not enough.
+ */
+function stepAside(pixels: readonly Pixel[], corner: { left: number; top: number }, room: Pixel): Pixel | null {
+  const behind = pixels.filter(([x, y]) => x > corner.left - room[0] && y > corner.top);
+  let best: Pixel | null = null;
+  for (const left of [0, ...behind.map(([x]) => x - corner.left)]) {
+    if (left < 0 || left > room[0]) continue;
+    const up = behind.reduce((most, [x, y]) => (x - left > corner.left ? Math.max(most, y - corner.top) : most), 0);
+    if (up <= room[1] && (!best || Math.hypot(left, up) < Math.hypot(...best))) best = [left, up];
+  }
+  return best;
 }
 
 /**
@@ -121,7 +139,7 @@ function projectedBox(viewport: WebMercatorViewport, points: readonly FitPoint[]
  * When even `minZoom` cannot contain the points they are still centered.
  */
 export function fitViewToPoints(points: readonly FitPoint[], size: Size, opts: FitViewOptions): FitResult {
-  const { pitch, bearing, padding, minZoom, maxZoom, insets = NO_INSETS } = opts;
+  const { pitch, bearing, padding, minZoom, maxZoom, insets = NO_INSETS, corner } = opts;
   const area = {
     left: insets.left + padding,
     top: insets.top + padding,
@@ -139,19 +157,28 @@ export function fitViewToPoints(points: readonly FitPoint[], size: Size, opts: F
   const place = (zoom: number): FitResult & { fits: boolean } => {
     const at = (longitude: number, latitude: number) =>
       new WebMercatorViewport({ width: size.width, height: size.height, longitude, latitude, zoom, pitch, bearing });
-    /** The camera center that shows `lngLat` in the middle of the free area. */
-    const centering = (viewport: WebMercatorViewport, lngLat: number[]) => {
-      const moved = viewport.panByPosition(lngLat, middle);
+    /** The camera center that shows `lngLat` in the middle of the free area, or that far left of and above it. */
+    const centering = (viewport: WebMercatorViewport, lngLat: number[], [left, up]: Pixel = [0, 0]) => {
+      const moved = viewport.panByPosition(lngLat, [middle[0] - left, middle[1] - up]);
       return { longitude: moved.longitude ?? anchor[0], latitude: moved.latitude ?? anchor[1] };
     };
     let center = centering(at(...anchor), anchor);
-    for (let pass = 0; pass < 4; pass++) {
+    // Tilted, a step up the screen also changes the size of things a little. That takes a few passes to settle.
+    for (let pass = 0; pass < (corner ? 7 : 4); pass++) {
       const viewport = at(center.longitude, center.latitude);
-      const box = projectedBox(viewport, points);
-      if (box.right - box.left > area.right - area.left || box.bottom - box.top > area.bottom - area.top) break;
-      if (box.left >= area.left && box.right <= area.right && box.top >= area.top && box.bottom <= area.bottom && pass > 0)
+      const pixels = points.map((point) => viewport.project([point[0], point[1], point[2] ?? 0]).slice(0, 2) as Pixel);
+      const box = boxAround(pixels);
+      const spare: Pixel = [(area.right - area.left - box.right + box.left) / 2, (area.bottom - area.top - box.bottom + box.top) / 2];
+      if (spare[0] < 0 || spare[1] < 0) break;
+      if (box.left >= area.left && box.right <= area.right && box.top >= area.top && box.bottom <= area.bottom && pass > 0
+        && !(corner && pixels.some(([x, y]) => x > corner.left && y > corner.top)))
         return { ...center, zoom, fits: true };
-      center = centering(viewport, viewport.unproject([(box.left + box.right) / 2, (box.top + box.bottom) / 2]));
+      const x = (box.left + box.right) / 2, y = (box.top + box.bottom) / 2;
+      const aside: Pixel | null = corner
+        ? stepAside(pixels.map((p): Pixel => [p[0] + middle[0] - x, p[1] + middle[1] - y]), { left: corner.left - 0.5, top: corner.top - 0.5 }, spare)
+        : [0, 0];
+      if (!aside) break;
+      center = centering(viewport, viewport.unproject([x, y]), aside);
     }
     return { ...center, zoom, fits: false };
   };
@@ -180,24 +207,12 @@ export interface FrameOptions {
   legend?: HudRect | null;
   /** The pitch the scene will really use, so nothing has to be corrected after the fit. */
   pitch?: number;
+  /** The outline of what has to be in view. Without it the bounding box is, whose corners may be empty. */
+  outline?: readonly LngLat[];
 }
 
 const LEGEND_GAP = 12;
-
-/** Fits beside or above the legend card, whichever leaves the points larger. */
-function fitAroundLegend(points: readonly FitPoint[], size: Size, opts: FitViewOptions, legend?: HudRect | null): FitResult {
-  const insets = opts.insets ?? NO_INSETS;
-  if (!legend) return fitViewToPoints(points, size, opts);
-  const beside = fitViewToPoints(points, size, {
-    ...opts,
-    insets: { ...insets, right: Math.max(insets.right, size.width - legend.left + LEGEND_GAP) },
-  });
-  const above = fitViewToPoints(points, size, {
-    ...opts,
-    insets: { ...insets, bottom: Math.max(insets.bottom, size.height - legend.top + LEGEND_GAP) },
-  });
-  return above.zoom > beside.zoom ? above : beside;
-}
+const cornerOf = (legend?: HudRect | null) => (legend ? { left: legend.left - LEGEND_GAP, top: legend.top - LEGEND_GAP } : undefined);
 
 /** Whether the camera still is where the app last put it. Flights end with rounding noise. */
 export function sameView(a: FitResult | null | undefined, b: FitResult | null | undefined): boolean {
@@ -232,16 +247,17 @@ const OVERVIEW_FLOOR_ZOOM = 5;
  * camera to a zoom this position was not computed for.
  */
 export function fitOverview(bbox: Bbox, labelPoints: readonly LngLat[], size: Size, mode: MapDisplayMode = "terrain", frame: FrameOptions = {}): OverviewViewState {
-  const points = [...bboxCorners(bbox), ...labelPoints];
+  const points = [...(frame.outline ?? bboxCorners(bbox)), ...labelPoints];
   const pitch = mode === "road" ? frame.pitch ?? 0 : OVERVIEW_PITCH;
-  const { longitude, latitude, zoom } = fitAroundLegend(points, size, {
+  const { longitude, latitude, zoom } = fitViewToPoints(points, size, {
     pitch,
     bearing: OVERVIEW_BEARING,
     padding: mode === "road" ? 16 : 60,
     minZoom: mode === "road" ? OVERVIEW_FLOOR_ZOOM : VIEW_LIMITS.minZoom,
     maxZoom: VIEW_LIMITS.maxZoom,
     insets: frame.insets,
-  }, frame.legend);
+    corner: cornerOf(frame.legend),
+  });
   return {
     longitude,
     latitude,
@@ -290,16 +306,17 @@ export interface FitRegionOptions extends FrameOptions {
 export function fitRegion(bbox: Bbox, size: Size, opts?: FitRegionOptions): RegionViewState {
   const mode = opts?.mode ?? "terrain";
   const maxElevation = mode === "road" ? 0 : opts?.maxElevation ?? 0;
-  const points = bboxCorners3D(bbox, [0, maxElevation]);
+  const points = opts?.outline ?? bboxCorners3D(bbox, [0, maxElevation]);
   const pitch = mode === "road" ? opts?.pitch ?? 0 : FIT_REGION_PITCH;
-  const { longitude, latitude, zoom } = fitAroundLegend(points, size, {
+  const { longitude, latitude, zoom } = fitViewToPoints(points, size, {
     pitch,
     bearing: OVERVIEW_BEARING,
     padding: 80,
     minZoom: VIEW_LIMITS.minZoom,
     maxZoom: 12,
     insets: opts?.insets,
-  }, opts?.legend);
+    corner: cornerOf(opts?.legend),
+  });
   return {
     longitude,
     latitude,

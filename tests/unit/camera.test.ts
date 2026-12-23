@@ -14,7 +14,7 @@ import {
   VIEW_LIMITS,
 } from "@/components/map/camera";
 import type { RegionsFeatureCollection } from "@/lib/data/types";
-import { unionBbox } from "@/lib/geo/geo";
+import { outlineOf, unionBbox } from "@/lib/geo/geo";
 import { ELEVATION_MAX } from "@/lib/scales";
 
 // Roughly 전북's bbox (see public/data/regions.geojson after `npm run data:regions`).
@@ -256,6 +256,34 @@ describe("fitOverview — HUD 가 덮지 않는 영역에 맞춤", () => {
     expect(box.bottom).toBeLessThanOrEqual(legend.top);
     expect(box.right).toBeGreaterThan(legend.left);
     expect(box.left).toBeGreaterThanOrEqual(insets.left);
+  });
+});
+
+describe("fitOverview — 외곽선을 알 때", () => {
+  // 빛 화면에서 잰 상자. 기둥이 설 자리로 위쪽을 64px 더 비운다.
+  const size = { width: 1440, height: 900 }, pitch = 45;
+  const insets = { top: 242, right: 12, bottom: 84, left: 12 };
+  const legend = { left: 1148, top: 563, width: 280, height: 325 };
+  const pixels = (view: { longitude: number; latitude: number; zoom: number }) => {
+    const viewport = new WebMercatorViewport({ ...view, ...size, pitch, bearing: 0 });
+    return OUTLINE.map((point) => viewport.project(point));
+  };
+
+  it("비어 있는 남동쪽 모서리에 큰 범례를 두고 전북을 더 크게 잡는다", () => {
+    const frame = { insets, legend, pitch };
+    const boxed = fitOverview(unionBbox(REGIONS.features), LABELS, size, "road", frame);
+    const view = fitOverview(unionBbox(REGIONS.features), LABELS, size, "road", { ...frame, outline: outlineOf(REGIONS.features) });
+    const box = outlineBox(view, size, pitch);
+
+    expect(view.zoom).toBeGreaterThan(boxed.zoom + 0.15);
+    expect((box.right - box.left) / size.width).toBeGreaterThan(0.66);
+    expect(box.right).toBeGreaterThan(legend.left);
+    expect(box.bottom).toBeGreaterThan(legend.top);
+    expect(pixels(view).filter(([x, y]) => x > legend.left && y > legend.top)).toEqual([]);
+    expect(box.top).toBeGreaterThanOrEqual(insets.top);
+    expect(box.left).toBeGreaterThanOrEqual(insets.left);
+    expect(box.right).toBeLessThanOrEqual(size.width - insets.right);
+    expect(box.bottom).toBeLessThanOrEqual(size.height - insets.bottom);
   });
 });
 

@@ -1,0 +1,79 @@
+import { WebMercatorViewport } from "@deck.gl/core";
+import type { Page } from "@playwright/test";
+
+import { isSoftwareRenderer } from "@/components/world/capability";
+import { pillarOnScreen } from "@/components/world/scale";
+import { expect, test } from "./fixtures";
+
+// These browsers draw on the CPU, where a frame of the city of lights takes long: one still picture per state is enough.
+test.use({ contextOptions: { reducedMotion: "reduce" } });
+test.slow();
+
+const map = (page: Page) => page.locator("#school-map");
+const lights = (page: Page) => page.locator("#world-canvas");
+const ready = (page: Page) => expect(page.locator('[data-labels-ready="true"]')).toBeAttached({ timeout: 20000 });
+/** Test builds may switch the lights on where the app itself would not. */
+async function openWorld(page: Page, query = "") {
+  await page.goto(`/?world=gl${query}`);
+  await expect(map(page)).toHaveAttribute("data-world", "webgl2", { timeout: 60000 });
+}
+
+test("그래픽 칩이 없는 브라우저에는 지금까지의 지도를 보여준다", async ({ page }) => {
+  await page.goto("/");
+  await ready(page);
+  const renderer = await page.evaluate(() => {
+    const gl = document.createElement("canvas").getContext("webgl2")!, info = gl.getExtension("WEBGL_debug_renderer_info");
+    return String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+  });
+  test.skip(!isSoftwareRenderer(renderer), `이 브라우저는 그래픽 칩을 쓴다: ${renderer}`);
+  await expect(map(page)).toHaveAttribute("data-world", "off");
+  await expect(lights(page)).toHaveCount(0);
+});
+
+test("학생 한 명마다 빛 하나가 켜지고, 연도와 지표를 바꾸면 빛도 바뀐다", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("console", (message) => { if (message.type() === "error") errors.push(message.text()); });
+  page.on("pageerror", (error) => errors.push(error.message));
+  await openWorld(page);
+  await expect(lights(page)).toHaveAttribute("data-lights", "165958");
+  const legend = page.getByTestId("metric-legend");
+  await expect(legend).toContainText("빛 하나 = 학생 1명");
+  await expect(page.getByTestId("light-turnover")).toContainText("꺼진 빛 31,183 · 켜진 빛 7,377");
+
+  await page.getByRole("group", { name: "조사 연도" }).getByRole("radio", { name: /^2022년/ }).click();
+  await expect(lights(page)).toHaveAttribute("data-lights", "189764");
+
+  await page.getByRole("navigation", { name: "전체 지도 지표" }).getByRole("button", { name: "학급당 학생수", exact: true }).click();
+  await expect(lights(page)).toHaveAttribute("data-lights", "0");
+  await expect(legend).toContainText("학교 단위 · 기둥");
+  expect(errors).toEqual([]);
+});
+
+test("발밑이 아니라 빛기둥의 위쪽을 눌러도 그 학교가 선택된다", async ({ page }) => {
+  await openWorld(page, "&region=52110");
+  const target = await page.evaluate(() => {
+    const [{ width, height, longitude, latitude, zoom, pitch }] = window.__jbmap!.deck.getViewports() as unknown as Record<string, number>[];
+    return { width, height, longitude, latitude, zoom, pitch };
+  });
+  const { schools } = await (await page.request.get("/data/schools.json")).json() as { schools: { name: string; lng: number; lat: number; students: number }[] };
+  const school = schools.find(({ name }) => name === "전주화정초등학교")!;
+  const { foot, top } = pillarOnScreen(new WebMercatorViewport(target), school, school.students / 1704);
+  expect(foot[1] - top[1]).toBeGreaterThan(80);
+  // Near the top, where no lower pillar stands in front of it.
+  const at = (axis: 0 | 1) => foot[axis] + (top[axis] - foot[axis]) * 0.85;
+  const box = (await page.locator("#deckgl-overlay").boundingBox())!;
+  await page.mouse.click(box.x + at(0), box.y + at(1), { delay: 80 });
+  await expect(page.getByTestId("school-hud")).toContainText("전주화정초등학교");
+});
+
+test("평면 지도와 끈 빛 화면에서는 캔버스를 만들지 않는다", async ({ page }) => {
+  await page.goto("/?scene=flat&world=gl");
+  await ready(page);
+  await expect(map(page)).toHaveAttribute("data-world", "off");
+  await expect(lights(page)).toHaveCount(0);
+
+  await page.goto("/?world=0");
+  await ready(page);
+  await expect(map(page)).toHaveAttribute("data-world", "off");
+  await expect(lights(page)).toHaveCount(0);
+});

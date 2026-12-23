@@ -1,15 +1,14 @@
-// Numbers shared by the lights and by whatever has to line up with them. Nothing here may import three.js.
+// Numbers shared by the scene and by whatever has to line up with it. Nothing here may import three.js.
 
-/** The largest school of 2022-2026 (전주화정초, 2023). One fixed scale keeps years comparable. */
-export const PEAK_STUDENTS = 1704;
-/** Between these zooms the land gives way to the road map while the lights stay. */
-export const STREET_FROM = 12, STREET_TO = 13;
+/** Between these zooms the land gives way to the road map while the lights stay. Any later and the terrain would be a blur. */
+export const STREET_FROM = 10.8, STREET_TO = 11.8;
 
 export const ramp = (from: number, to: number, value: number) => {
   const t = Math.min(1, Math.max(0, (value - from) / (to - from)));
   return t * t * (3 - 2 * t);
 };
-/** Pillar height in screen pixels for the largest school. */
+
+/** Length in pixels, seen from the side, of the pillar of the largest value. It grows a little when zooming in, never the ratios. */
 export const pillarPixels = (zoom: number) => 230 + 40 * ramp(8.5, 12, zoom) + 230 * ramp(12.5, 16.5, zoom);
 
 interface PillarViewport {
@@ -18,10 +17,28 @@ interface PillarViewport {
   distanceScales: { unitsPerMeter: number[] };
   project(position: number[]): number[];
 }
-/** Distance in pixels from a screen point to a school's pillar, foot to top. */
-export function pillarDistance(viewport: PillarViewport, school: { lng: number; lat: number; students: number | null }, x: number, y: number) {
-  const meters = (pillarPixels(viewport.zoom) * (school.students ?? 0)) / PEAK_STUDENTS / viewport.scale / viewport.distanceScales.unitsPerMeter[2];
-  const [ax, ay] = viewport.project([school.lng, school.lat, 0]), [bx, by] = viewport.project([school.lng, school.lat, meters]);
-  const dx = bx - ax, dy = by - ay, t = Math.min(1, Math.max(0, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
-  return Math.hypot(ax + t * dx - x, ay + t * dy - y);
+
+/** Foot and top on screen of a pillar that has `share` (0..1) of the full height. */
+export function pillarOnScreen(viewport: PillarViewport, { lng, lat }: { lng: number; lat: number }, share: number) {
+  const meters = (pillarPixels(viewport.zoom) * share) / viewport.scale / viewport.distanceScales.unitsPerMeter[2];
+  const [x, y] = viewport.project([lng, lat, 0]), [topX, topY] = viewport.project([lng, lat, meters]);
+  return { foot: [x, y] as [number, number], top: [topX, topY] as [number, number] };
+}
+
+/** Half the width of a pillar in pixels: anywhere on it is equally right. */
+const PILLAR_PX = 3;
+
+/** The school whose pillar is at a point of the screen, within `radius` pixels of it. */
+export function pillarAt<T extends { lng: number; lat: number }>(viewport: PillarViewport, schools: readonly T[], shareOf: (school: T) => number, x: number, y: number, radius: number): T | null {
+  let best: { school: T; distance: number; footY: number } | null = null;
+  for (const school of schools) {
+    const { foot, top } = pillarOnScreen(viewport, school, shareOf(school));
+    const dx = top[0] - foot[0], dy = top[1] - foot[1];
+    const along = Math.min(1, Math.max(0, ((x - foot[0]) * dx + (y - foot[1]) * dy) / (dx * dx + dy * dy || 1)));
+    const distance = Math.max(0, Math.hypot(foot[0] + along * dx - x, foot[1] + along * dy - y) - PILLAR_PX);
+    if (distance > radius) continue;
+    // Where pillars cover each other, the one in front is the one that is seen.
+    if (!best || distance < best.distance || (distance === best.distance && foot[1] > best.footY)) best = { school, distance, footY: foot[1] };
+  }
+  return best?.school ?? null;
 }

@@ -7,7 +7,7 @@ import type { Locator, Page } from "@playwright/test";
 // 라디오 → 시군 목록 → 패널 chain, and landmark presence.
 
 async function waitForMapReady(page: Page) {
-  await expect(page.locator("canvas")).toBeVisible({ timeout: 15000 });
+  await expect(page.locator("#deckgl-overlay")).toBeVisible({ timeout: 15000 });
   await expect(page.locator('[data-map-ready="true"]')).toBeAttached({ timeout: 20000 });
 }
 

@@ -1,7 +1,7 @@
 import { openPanel, docShot, expect, test } from "./fixtures";
 
 async function waitForMapReady(page: import("@playwright/test").Page) {
-  await expect(page.locator("canvas")).toBeVisible({ timeout: 15000 });
+  await expect(page.locator("#deckgl-overlay")).toBeVisible({ timeout: 15000 });
   await expect(page.locator('[data-map-ready="true"]')).toBeAttached({ timeout: 20000 });
 }
 
