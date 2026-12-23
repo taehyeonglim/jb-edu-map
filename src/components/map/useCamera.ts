@@ -1,17 +1,10 @@
 "use client";
 
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type RefObject,
-} from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { FlyToInterpolator, WebMercatorViewport } from "@deck.gl/core";
-import { EMPTY_INSETS, type MapInsets } from "./useHudLayout";
+import type { HudLayout } from "./useHudLayout";
 import { unionBbox } from "@/lib/geo/geo";
-import { fitOverview, fitRegion } from "./camera";
+import { fitOverview, fitRegion, sameView, SCHOOL_ZOOM } from "./camera";
 import { scenePitch, type Scene } from "./scene";
 import type { RegionsFeatureCollection } from "@/lib/data/types";
 import type { School } from "@/lib/schools/types";
@@ -33,8 +26,23 @@ export type CameraViewState = OverviewViewState & {
   _nonce: number;
 };
 
+type Room = Pick<HudLayout, "size" | "insets" | "legend">;
+/** What the app framed last. */
+type Shot = "overview" | "region" | "school";
+
+const roomKey = ({ insets, legend }: Room) => JSON.stringify([insets, legend]);
+
+/** Puts a school in the lower part of the free area, leaving room for its card above. */
+function frameSchool(school: { longitude: number; latitude: number; zoom: number }, { size, insets, legend }: Room, pitch: number) {
+  const bottom = legend ? size.height - legend.top + 12 : insets.bottom;
+  const x = insets.left + (size.width - insets.left - insets.right) / 2;
+  const y = insets.top + Math.max(80, size.height - insets.top - bottom) * 0.65;
+  return new WebMercatorViewport({ ...school, ...size, pitch, bearing: 0 })
+    .panByPosition([school.longitude, school.latitude], [x, y]);
+}
+
 export function useCamera(
-  containerRef: RefObject<HTMLDivElement | null>,
+  layout: Room | null,
   regions: RegionsFeatureCollection,
   selectedCode: string | null,
   reduceMotion: boolean,
@@ -42,11 +50,7 @@ export function useCamera(
   focusNonce = 0,
   scene: Scene = "city",
   mobile = false,
-  insets: MapInsets | null = EMPTY_INSETS,
 ) {
-  const [size, setSize] = useState<{ width: number; height: number } | null>(
-    null,
-  );
   const [cameraViewState, setCameraViewState] =
     useState<CameraViewState | null>(null);
   const [reselectNonce, setReselectNonce] = useState(0);
@@ -58,6 +62,10 @@ export function useCamera(
     reselect: number;
     scene: Scene;
     mobile: boolean;
+    layout: Room;
+    overview: OverviewViewState;
+    shot: Shot;
+    view: OverviewViewState;
   } | null>(null);
   const sequence = useRef(0);
   const reselect = useCallback(() => setReselectNonce((n) => n + 1), []);
@@ -65,100 +73,93 @@ export function useCamera(
     latest.current = { ...latest.current, ...view } as CameraViewState;
   }, []);
 
+  // Late layout shifts while the page is still opening may move the map; once
+  // the user has done anything, opening a panel or the legend must not.
+  const touched = useRef(false);
   useEffect(() => {
-    const element = containerRef.current;
-    if (!element) return;
-    const measure = () => {
-      const { width, height } = element.getBoundingClientRect();
-      if (width > 0 && height > 0)
-        setSize((old) =>
-          old?.width === width && old?.height === height
-            ? old
-            : { width, height },
-        );
-    };
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, [containerRef]);
+    const touch = () => { touched.current = true; };
+    const events = ["pointerdown", "wheel", "keydown"] as const;
+    const options = { capture: true, passive: true };
+    events.forEach((name) => window.addEventListener(name, touch, options));
+    return () => events.forEach((name) => window.removeEventListener(name, touch, options));
+  }, []);
 
+  /** The one definition of "the whole province", used on load and by 전체보기. */
   const overview = useMemo(
     () =>
-      size && insets
+      layout
         ? fitOverview(
             unionBbox(regions.features),
             regions.features.map((f) => f.properties.labelPoint),
-            { width: Math.max(160, size.width - insets.left - insets.right), height: Math.max(160, size.height - insets.top - insets.bottom) },
+            layout.size,
             "road",
+            { insets: layout.insets, legend: layout.legend, pitch: scenePitch(scene, 0, mobile) },
           )
         : null,
-    [size, regions, insets],
+    [layout, regions, scene, mobile],
   );
 
-  const frameView = useCallback((target: OverviewViewState, school = false) => {
-    if (!size || !insets) return target;
-    const pitch = scenePitch(scene, target.zoom, mobile);
-    const viewport = new WebMercatorViewport({ ...target, ...size, pitch, bearing: 0 });
-    const availableHeight = Math.max(80, size.height - insets.top - insets.bottom);
-    const x = insets.left + (size.width - insets.left - insets.right) / 2;
-    const y = insets.top + availableHeight * (school ? .65 : .5);
-    return { ...target, ...viewport.panByPosition([target.longitude, target.latitude], [x, y]), pitch };
-  }, [size, insets, scene, mobile]);
-
-  const framedOverview = useMemo(() => overview ? frameView(overview) : null, [overview, frameView]);
-
   useEffect(() => {
-    if (!size || !overview || !insets) return;
+    if (!layout || !overview) return;
     const before = previous.current;
     const current = latest.current;
-    let target: OverviewViewState | CameraViewState | null = null;
-    if (
-      (!before || before.focus !== focusNonce || before.schoolId !== (selectedSchool?.id ?? null)) &&
-      selectedSchool?.lat != null &&
-      selectedSchool.lng != null
-    ) {
-      const maxZoom = 18;
+    const region = regions.features.find((f) => f.properties.code === selectedCode);
+    const located = selectedSchool?.lat != null && selectedSchool.lng != null
+      ? { longitude: selectedSchool.lng, latitude: selectedSchool.lat }
+      : null;
+
+    let shot: Shot | null = null;
+    if (located && (!before || before.focus !== focusNonce || before.schoolId !== selectedSchool!.id)) shot = "school";
+    else if (!before || before.code !== selectedCode || before.reselect !== reselectNonce) shot = region ? "region" : "overview";
+    const chosen = shot !== null;
+
+    // Nothing new was chosen but the room changed: reframe the same shot,
+    // unless the user has moved the map away from where the app put it.
+    if (!shot && before) {
+      const resized = before.layout.size.width !== layout.size.width || before.layout.size.height !== layout.size.height;
+      if (resized || (!touched.current && roomKey(before.layout) !== roomKey(layout)))
+        shot = sameView(current, before.overview) ? "overview" : sameView(current, before.view) ? before.shot : null;
+    }
+
+    let target: OverviewViewState | null = null;
+    if (shot === "school" && located) {
+      const zoom = Math.min(18, Math.max(current?.zoom ?? 0, SCHOOL_ZOOM));
+      target = { ...overview, zoom, ...frameSchool({ ...located, zoom }, layout, scenePitch(scene, zoom, mobile)) };
+    } else if (shot === "region" && region) {
       target = {
-        ...overview,
-        longitude: selectedSchool.lng,
-        latitude: selectedSchool.lat,
-        zoom: Math.min(maxZoom, Math.max(current?.zoom ?? 0, 16)),
+        ...fitRegion(region.properties.bbox, layout.size, {
+          mode: "road", insets: layout.insets, legend: layout.legend, pitch: scenePitch(scene, 0, mobile),
+        }),
+        minZoom: overview.minZoom,
       };
-    } else if (
-      !before ||
-      before.code !== selectedCode ||
-      before.reselect !== reselectNonce
-    ) {
-      const region = regions.features.find(
-        (f) => f.properties.code === selectedCode,
-      );
-      target = region
-        ? fitRegion(region.properties.bbox, { width: Math.max(160, size.width - insets.left - insets.right), height: Math.max(160, size.height - insets.top - insets.bottom) }, { mode: "road" })
-        : overview;
+    } else if (shot) {
+      target = overview;
     }
     const sceneOnly = !target && current && (before?.scene !== scene || before?.mobile !== mobile);
-    if (sceneOnly) target = current;
+
     previous.current = {
-      scene, mobile,
+      scene, mobile, layout, overview,
       schoolId: selectedSchool?.id ?? null,
       code: selectedCode,
       focus: focusNonce,
       reselect: reselectNonce,
+      shot: shot ?? before?.shot ?? "overview",
+      view: target ?? before?.view ?? overview,
     };
-    if (!target) return;
+    const from = target ?? (sceneOnly ? current : null);
+    if (!from || (!chosen && !sceneOnly && sameView(from, current))) return;
     const next: CameraViewState = {
-      ...(sceneOnly ? target : frameView(target, !!selectedSchool)),
-      pitch: scenePitch(scene, target.zoom, mobile),
+      ...from,
+      pitch: scenePitch(scene, from.zoom, mobile),
       bearing: 0,
       transitionInterpolator: new SceneFlyToInterpolator(scene, mobile),
-      transitionDuration: reduceMotion || !current ? 0 : 550,
+      transitionDuration: reduceMotion || !current || (!chosen && !sceneOnly) ? 0 : 550,
       _nonce: ++sequence.current,
     };
     latest.current = next;
     setCameraViewState(next);
   }, [
-    size,
+    layout,
     overview,
     regions,
     selectedCode,
@@ -166,8 +167,8 @@ export function useCamera(
     focusNonce,
     reselectNonce,
     reduceMotion,
-    scene, mobile, insets, frameView,
+    scene, mobile,
   ]);
 
-  return { overview: framedOverview, cameraViewState, reselect, rememberViewState };
+  return { overview, cameraViewState, reselect, rememberViewState };
 }

@@ -1,6 +1,7 @@
 import { HeatmapLayer } from "@deck.gl/aggregation-layers";
 import { IconLayer } from "@deck.gl/layers";
 import type { Device } from "@luma.gl/core";
+import type { WebGLDevice } from "@luma.gl/webgl";
 import type { MapMetricSpec } from "@/lib/mapMetrics";
 import { METRIC_RAMP } from "@/lib/mapMetrics";
 import type { PositionedSchool } from "./schoolLayers";
@@ -10,6 +11,18 @@ export function supportsDensity(device: Device): boolean {
     device.features.has("float32-renderable-webgl") &&
     device.features.has("texture-blend-float-webgl")
   );
+}
+
+/**
+ * luma.gl takes a new WebGL context to have a 1024x1024 viewport and skips any
+ * `gl.viewport` call that seems to change nothing. A canvas really starts at
+ * 300x150, and our heatmap texture is exactly 1024x1024. When the heatmap was
+ * part of the very first frame, as on a slow device, all its weights landed in
+ * one corner and the map opened without it. This call makes the guess true.
+ */
+export function syncInitialViewport(device: Device) {
+  const { gl } = device as WebGLDevice;
+  gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
 }
 
 export function makeDensityLayer(

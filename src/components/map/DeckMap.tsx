@@ -23,6 +23,7 @@ import {
   makeDensityLayer,
   makeSpecialSchoolLayer,
   supportsDensity,
+  syncInitialViewport,
 } from "./layers/metricLayers";
 import MetricLegend from "@/components/panels/MetricLegend";
 import { buildMapMetric, CONTEXT_SCHOOL_COLOR, metricRadius, metricReferenceValues, metricSchoolLabel, metricSchoolLabelCharset, type MapMetricSpec } from "@/lib/mapMetrics";
@@ -52,7 +53,7 @@ import type { EducationIssuesFile, IssueMapModel, IssueResource } from "@/lib/is
 import type { School } from "@/lib/schools/types";
 import { readEmdPref, writeEmdPref } from "@/components/map/emdPref";
 import { readBasemapPref, writeBasemapPref } from "@/components/map/basemapPref";
-import { CONTROLLER, VIEW_LIMITS } from "@/components/map/camera";
+import { CONTROLLER, SCHOOL_ZOOM, VIEW_LIMITS } from "@/components/map/camera";
 import { makeBuildingLayer } from "./layers/buildingLayer";
 import { buildingsActive, scenePitch } from "./scene";
 import { useScene } from "./useScene";
@@ -293,7 +294,7 @@ export default function DeckMap({
   // already spans a region's FULL original geometry (mainland + islands), so
   // the camera never clips an island out of frame.
   const { overview, cameraViewState, reselect, rememberViewState } = useCamera(
-    containerRef,
+    hudLayout,
     bundle.regions,
     selectedCode,
     reduceMotion,
@@ -301,13 +302,13 @@ export default function DeckMap({
     schoolFocusNonce,
     scene,
     mobile,
-    hudLayout?.insets ?? null,
   );
 
   // Native context loss is not forwarded to onError by every deck.gl version.
   // Capture on the persistent parent: the canvas is created asynchronously,
   // and webglcontextlost does not bubble. Cleanup also covers Strict Mode.
-  const [heatmapSupported, setHeatmapSupported] = useState(false);
+  /** null until the GPU device exists and has answered. */
+  const [heatmapSupported, setHeatmapSupported] = useState<boolean | null>(null);
   const [contextLost, setContextLost] = useState(false);
   useEffect(() => {
     const container = containerRef.current;
@@ -373,10 +374,11 @@ export default function DeckMap({
   // 학교명 라벨 should render, SCHOOL_LABEL_MIN_ZOOM). Not routed through
   // cameraViewState/`initialViewState` — DeckGL's view stays uncontrolled;
   // this is a passive read of whatever zoom the user's own pan/scroll
-  // produced. Starts at the overview's minZoom (labels are never visible at
-  // that zoom anyway) rather than undefined, so the very first render
-  // already has a defined, safely-below-threshold value.
-  const [zoom, setZoom] = useState<number>(VIEW_LIMITS.minZoom);
+  // produced. Starts at the zoom the map is about to open with: the legend
+  // depends on it, and a legend that resizes after the first frame would make
+  // the camera, which is fitted around it, jump.
+  const [zoom, setZoom] = useState<number>(() =>
+    selectedSchool?.lat != null && selectedSchool.lng != null ? SCHOOL_ZOOM : VIEW_LIMITS.minZoom);
   const lastZoomUpdateRef = useRef(0);
   const handleViewStateChange = useCallback(
     <T extends MapViewState>({ viewState }: ViewStateChangeParameters<T>) => {
@@ -532,11 +534,12 @@ export default function DeckMap({
     [schools, bundle.schools],
   );
   const schoolPointsVisible = metricModel.kind !== "region" || showContextSchools;
-  const densityVisible =
-    schoolChart === "auto" &&
-    metricModel.kind === "density" &&
-    zoom < 13 &&
-    heatmapSupported;
+  const densityWanted =
+    schoolChart === "auto" && metricModel.kind === "density" && zoom < 13;
+  const densityVisible = densityWanted && heatmapSupported === true;
+  // Waiting for that answer must not show another legend first: it is twice as
+  // tall, and shrinking a second later shifts everything measured against it.
+  const densityLegend = densityWanted && heatmapSupported !== false;
   const chartMetric = useMemo(
     () => schoolChartMetric(indicatorId, issueModel?.metric, schoolFacts),
     [indicatorId, issueModel, schoolFacts],
@@ -1263,9 +1266,10 @@ export default function DeckMap({
           onAfterRender={handleAfterRender}
           onClick={handleDeckClick}
           onViewStateChange={handleViewStateChange}
-          onDeviceInitialized={(device) =>
-            setHeatmapSupported(supportsDensity(device))
-          }
+          onDeviceInitialized={(device) => {
+            syncInitialViewport(device);
+            setHeatmapSupported(supportsDensity(device));
+          }}
           onError={handleDeckError}
           // Task A — DPR cap: `useDevicePixels` is an ABSOLUTE multiplier when
           // given a number (NOT relative to the device's own DPR) — passing
@@ -1291,21 +1295,16 @@ export default function DeckMap({
       <MetricLegend
         key={highlightedSchoolId ?? "overview"}
         metric={metricModel}
-        density={densityVisible}
-        mode={densityVisible ? "density" : columnsVisible ? "columns" : metricModel.kind === "region" ? "region" : "points"}
+        density={densityLegend}
+        mode={densityLegend ? "density" : columnsVisible ? "columns" : metricModel.kind === "region" ? "region" : "points"}
         contextualSchools={metricModel.kind === "region" && showContextSchools}
         sizeSamples={columnsVisible && chartMetric && !chartMetric.heightMode
           ? metricReferenceValues(chartMax).map((value) => ({ value, size: chartHeight(value, chartMax, zoom) / chartHeight(chartMax, chartMax, zoom) * 48 }))
-          : schoolChart === "auto" && !densityVisible && (metricModel.kind === "density" || metricModel.proportional)
+          : schoolChart === "auto" && !densityLegend && (metricModel.kind === "density" || metricModel.proportional)
             ? metricReferenceValues(metricModel.maximum).map((value) => ({ value, size: metricRadius(value, metricModel.maximum) })) : undefined}
         schoolSelected={!!highlightedSchoolId}
         selectedRegionSummary={selectedCode ? `${nameOf(selectedCode)} · ${issueModel ? issueModel.regions.find((r) => r.code === selectedCode)?.text ?? "자료 없음" : map.get(selectedCode) == null ? "자료 없음" : formatWithUnit(def, map.get(selectedCode)! )}` : undefined}
-        densityUnavailable={
-          schoolChart === "auto" &&
-          metricModel.kind === "density" &&
-          zoom < 13 &&
-          !heatmapSupported
-        }
+        densityUnavailable={densityWanted && heatmapSupported === false}
       >
         {schoolChart === "columns" && (
           <div

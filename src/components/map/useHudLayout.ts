@@ -4,8 +4,15 @@ import { useLayoutEffect, useState, type RefObject } from "react";
 
 export interface HudRect { left: number; top: number; width: number; height: number }
 export interface MapInsets { top: number; right: number; bottom: number; left: number }
-export const EMPTY_INSETS: MapInsets = { top: 0, right: 0, bottom: 0, left: 0 };
-export interface HudLayout { obstacles: HudRect[]; insets: MapInsets }
+/** One measurement pass: the canvas size and what covers it always belong together. */
+export interface HudLayout {
+  size: { width: number; height: number };
+  /** Full-width header and full-height side panel. */
+  insets: MapInsets;
+  /** A corner card, not a bottom bar: the camera decides whether to go beside or above it. */
+  legend: HudRect | null;
+  obstacles: HudRect[];
+}
 
 /** Measure actual controls, including opened settings/legend and translated panels. */
 export function useHudLayout(container: RefObject<HTMLElement | null>) {
@@ -19,6 +26,8 @@ export function useHudLayout(container: RefObject<HTMLElement | null>) {
     const measure = () => {
       frame = 0;
       const bounds = map.getBoundingClientRect();
+      if (!bounds.width || !bounds.height) return;
+      let legend: HudRect | null = null;
       const insets = { top: 12, left: 12, right: 12, bottom: 12 };
       const obstacles: HudRect[] = [];
       const current = new Set<Element>();
@@ -32,15 +41,16 @@ export function useHudLayout(container: RefObject<HTMLElement | null>) {
         const right = Math.min(bounds.width, rect.right - bounds.left);
         const bottom = Math.min(bounds.height, rect.bottom - bounds.top);
         if (right <= left || bottom <= top) return;
-        obstacles.push({ left, top, width: right - left, height: bottom - top });
+        const box = { left, top, width: right - left, height: bottom - top };
+        obstacles.push(box);
         if (element.dataset.mapObstacle === "header") insets.top = bottom + 12;
         if (element.dataset.mapObstacle === "panel" && bounds.width >= 1024) insets.left = right + 12;
-        if (element.dataset.mapObstacle === "legend") insets.bottom = bounds.height - top + 12;
+        if (element.dataset.mapObstacle === "legend") legend = box;
       });
       for (const element of observed) if (!current.has(element)) observer.unobserve(element);
       observed.clear();
       for (const element of current) observed.add(element);
-      const next = { insets, obstacles };
+      const next: HudLayout = { size: { width: bounds.width, height: bounds.height }, insets, legend, obstacles };
       setLayout((old) => JSON.stringify(old) === JSON.stringify(next) ? old : next);
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(measure); };

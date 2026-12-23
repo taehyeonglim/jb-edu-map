@@ -1,0 +1,90 @@
+import { readFileSync } from "node:fs";
+import { act, renderHook } from "@testing-library/react";
+import { describe, expect, it } from "vitest";
+
+import { useCamera } from "@/components/map/useCamera";
+import type { HudLayout } from "@/components/map/useHudLayout";
+import type { RegionsFeatureCollection } from "@/lib/data/types";
+
+const REGIONS = JSON.parse(readFileSync("public/data/regions.geojson", "utf8")) as RegionsFeatureCollection;
+
+function layoutOf(width: number, height: number, insets: Partial<HudLayout["insets"]> = {}): HudLayout {
+  return {
+    size: { width, height },
+    insets: { top: 178, right: 12, bottom: 12, left: 12, ...insets },
+    legend: { left: width - 292, top: height - 181, width: 280, height: 169 },
+    obstacles: [],
+  };
+}
+
+function setup(layout: HudLayout | null, selectedCode: string | null = null) {
+  return renderHook(
+    (props: { layout: HudLayout | null; selectedCode: string | null }) =>
+      useCamera(props.layout, REGIONS, props.selectedCode, false),
+    { initialProps: { layout, selectedCode } },
+  );
+}
+const place = (view: { longitude: number; latitude: number; zoom: number } | null) =>
+  view && { longitude: view.longitude, latitude: view.latitude, zoom: view.zoom };
+
+describe("useCamera", () => {
+  it("첫 화면 카메라가 전체보기 카메라와 같다", () => {
+    const { result } = setup(layoutOf(1280, 720));
+    expect(place(result.current.cameraViewState)).toEqual(place(result.current.overview));
+  });
+
+  it("HUD 를 재기 전에는 카메라를 만들지 않는다", () => {
+    const { result } = setup(null);
+    expect(result.current.cameraViewState).toBeNull();
+  });
+
+  it("아직 아무것도 건드리지 않았으면 뒤늦게 바뀐 HUD 에도 다시 맞춘다", () => {
+    const { result, rerender } = setup(layoutOf(1440, 900));
+    rerender({ layout: layoutOf(1440, 900, { left: 404 }), selectedCode: null });
+    expect(place(result.current.cameraViewState)).toEqual(place(result.current.overview));
+    expect(result.current.cameraViewState?.transitionDuration).toBe(0);
+  });
+
+  it("무언가 조작한 뒤에는 HUD 가 바뀌어도 지도를 옮기지 않는다", () => {
+    const { result, rerender } = setup(layoutOf(1440, 900));
+    const before = result.current.cameraViewState;
+    act(() => { window.dispatchEvent(new Event("pointerdown")); });
+    rerender({ layout: layoutOf(1440, 900, { left: 404 }), selectedCode: null });
+    expect(result.current.cameraViewState).toBe(before);
+  });
+
+  it("조작한 뒤라도 지도가 제자리면 창 크기가 바뀔 때 다시 맞춘다", () => {
+    const { result, rerender } = setup(layoutOf(1440, 900));
+    act(() => { window.dispatchEvent(new Event("pointerdown")); });
+    rerender({ layout: layoutOf(1100, 720), selectedCode: null });
+    expect(place(result.current.cameraViewState)).toEqual(place(result.current.overview));
+  });
+
+  it("사용자가 지도를 옮겼으면 창 크기가 바뀌어도 그 자리를 지킨다", () => {
+    const { result, rerender } = setup(layoutOf(1440, 900));
+    const before = result.current.cameraViewState;
+    act(() => result.current.rememberViewState({ longitude: 127.3, latitude: 35.6, zoom: 10 }));
+    rerender({ layout: layoutOf(1100, 720), selectedCode: null });
+    expect(result.current.cameraViewState).toBe(before);
+  });
+
+  it("시군을 고른 뒤 전체보기를 눌렀으면 창 크기가 바뀔 때 시군이 아니라 전체를 맞춘다", () => {
+    const { result, rerender } = setup(layoutOf(1440, 900));
+    rerender({ layout: layoutOf(1440, 900), selectedCode: "52110" });
+    expect(result.current.cameraViewState!.zoom).toBeGreaterThan(result.current.overview!.zoom + 0.5);
+    act(() => result.current.rememberViewState({ ...result.current.overview! }));
+    rerender({ layout: layoutOf(1100, 720), selectedCode: "52110" });
+    expect(place(result.current.cameraViewState)).toEqual(place(result.current.overview));
+  });
+
+  it("시군으로 확대한 화면에서도 휴대폰의 최소 줌은 전체보기까지 축소할 수 있다", () => {
+    const phone: HudLayout = {
+      size: { width: 390, height: 844 },
+      insets: { top: 180, right: 12, bottom: 12, left: 12 },
+      legend: { left: 68, top: 762, width: 310, height: 70 },
+      obstacles: [],
+    };
+    const { result } = setup(phone, "52110");
+    expect(result.current.cameraViewState!.minZoom).toBeLessThanOrEqual(result.current.overview!.zoom);
+  });
+});

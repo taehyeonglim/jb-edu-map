@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+
 import { describe, expect, it } from "vitest";
 import { WebMercatorViewport } from "@deck.gl/core";
 
@@ -8,8 +10,11 @@ import {
   fitViewToPoints,
   OVERVIEW_BEARING,
   OVERVIEW_PITCH,
+  sameView,
   VIEW_LIMITS,
 } from "@/components/map/camera";
+import type { RegionsFeatureCollection } from "@/lib/data/types";
+import { unionBbox } from "@/lib/geo/geo";
 import { ELEVATION_MAX } from "@/lib/scales";
 
 // Roughly 전북's bbox (see public/data/regions.geojson after `npm run data:regions`).
@@ -195,5 +200,78 @@ describe("constants", () => {
   it("OVERVIEW_PITCH is 56 and VIEW_LIMITS.maxPitch is 72", () => {
     expect(OVERVIEW_PITCH).toBe(56);
     expect(VIEW_LIMITS.maxPitch).toBe(72);
+  });
+});
+
+// 운영 사이트에서 잰 HUD 상자(2026-12-23). 전북 외곽선은 실제 regions.geojson 을 쓴다.
+const REGIONS = JSON.parse(readFileSync("public/data/regions.geojson", "utf8")) as RegionsFeatureCollection;
+const OUTLINE = REGIONS.features.flatMap(({ geometry }) =>
+  (geometry.type === "Polygon" ? [geometry.coordinates] : geometry.coordinates).flatMap((polygon) => polygon[0]),
+) as [number, number][];
+const LABELS = REGIONS.features.map((f) => f.properties.labelPoint);
+const SCREENS = [
+  { name: "1280×720", size: { width: 1280, height: 720 }, header: 166, legend: { left: 988, top: 539, width: 280, height: 169 }, share: 0.55 },
+  { name: "1454×734", size: { width: 1454, height: 734 }, header: 166, legend: { left: 1162, top: 553, width: 280, height: 169 }, share: 0.5 },
+  { name: "1440×900", size: { width: 1440, height: 900 }, header: 166, legend: { left: 1148, top: 719, width: 280, height: 169 }, share: 0.58 },
+  { name: "1920×1080", size: { width: 1920, height: 1080 }, header: 135, legend: { left: 1628, top: 899, width: 280, height: 169 }, share: 0.6 },
+  { name: "390×844", size: { width: 390, height: 844 }, header: 168, legend: { left: 68, top: 762, width: 310, height: 70 }, share: 0.72 },
+];
+
+function outlineBox(view: { longitude: number; latitude: number; zoom: number }, size: typeof SIZE, pitch: number) {
+  const viewport = new WebMercatorViewport({ ...view, ...size, pitch, bearing: 0 });
+  const pixels = OUTLINE.map((point) => viewport.project(point));
+  const xs = pixels.map((p) => p[0]);
+  const ys = pixels.map((p) => p[1]);
+  return { left: Math.min(...xs), right: Math.max(...xs), top: Math.min(...ys), bottom: Math.max(...ys) };
+}
+
+describe("fitOverview — HUD 가 덮지 않는 영역에 맞춤", () => {
+  it.each(SCREENS)("$name: 전북 외곽선 전체가 헤더와 범례 밖에 있고 화면을 충분히 채운다", ({ size, header, legend, share }) => {
+    const insets = { top: header + 12, right: 12, bottom: 12, left: 12 };
+    const view = fitOverview(unionBbox(REGIONS.features), LABELS, size, "road", { insets, legend, pitch: 20 });
+    const box = outlineBox(view, size, 20);
+
+    expect(box.top).toBeGreaterThanOrEqual(insets.top);
+    expect(box.left).toBeGreaterThanOrEqual(insets.left);
+    expect(box.right).toBeLessThanOrEqual(size.width - insets.right);
+    expect(box.bottom).toBeLessThanOrEqual(size.height - insets.bottom);
+    expect(box.right <= legend.left || box.bottom <= legend.top).toBe(true);
+    expect((box.right - box.left) / size.width).toBeGreaterThan(share);
+  });
+
+  it.each(SCREENS)("$name: 맞춘 줌이 함께 내보내는 최소 줌보다 낮지 않다", ({ size, header, legend }) => {
+    const view = fitOverview(unionBbox(REGIONS.features), LABELS, size, "road", {
+      insets: { top: header + 12, right: 12, bottom: 12, left: 12 }, legend, pitch: 20,
+    });
+    expect(view.zoom).toBeGreaterThanOrEqual(view.minZoom);
+    expect(view.minZoom).toBeLessThanOrEqual(VIEW_LIMITS.minZoom);
+  });
+
+  it("범례 옆이 좁으면 범례 위쪽 공간을 쓴다", () => {
+    const size = { width: 1100, height: 900 };
+    const legend = { left: 808, top: 719, width: 280, height: 169 };
+    const insets = { top: 178, right: 12, bottom: 12, left: 404 };
+    const view = fitOverview(unionBbox(REGIONS.features), LABELS, size, "road", { insets, legend, pitch: 20 });
+    const box = outlineBox(view, size, 20);
+    expect(box.bottom).toBeLessThanOrEqual(legend.top);
+    expect(box.right).toBeGreaterThan(legend.left);
+    expect(box.left).toBeGreaterThanOrEqual(insets.left);
+  });
+});
+
+describe("sameView", () => {
+  const view = { longitude: 127.1, latitude: 35.8, zoom: 8 };
+  it("비행이 끝나며 생기는 소수점 오차는 같은 자리로 본다", () => {
+    expect(sameView({ longitude: 127.1000004, latitude: 35.7999996, zoom: 8.0002 }, view)).toBe(true);
+  });
+  it.each([
+    ["옆으로 끌었을 때", { ...view, longitude: 127.101 }],
+    ["확대했을 때", { ...view, zoom: 8.05 }],
+  ])("%s 는 다른 자리로 본다", (_name, moved) => {
+    expect(sameView(moved, view)).toBe(false);
+  });
+  it("비교할 카메라가 없으면 다르다", () => {
+    expect(sameView(null, view)).toBe(false);
+    expect(sameView(view, null)).toBe(false);
   });
 });
