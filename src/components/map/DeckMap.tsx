@@ -351,7 +351,7 @@ export default function DeckMap({
     new ZoomWidget({ id: "zoom", placement: "bottom-left", zoomInLabel: "확대", zoomOutLabel: "축소" }),
   ], [overview]);
 
-  const turnover = useTurnover(indicatorId, selectedCode, raised === "lights" && !issueModel && world.backend !== null);
+  const turnover = useTurnover(indicatorId, selectedCode, { shown: raised === "lights" && !issueModel, load: world.backend !== null });
 
   const reopenFlat = () => {
     setScene("flat");

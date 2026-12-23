@@ -50,8 +50,15 @@ describe("범례", () => {
   });
 
   it("꺼진 빛과 켜진 빛을 둘 다 적는다", () => {
-    show({ raised: "lights", turnover: { place: "전북 전체", since: 2022, gone: 31183, come: 7377 } });
+    show({ raised: "lights", turnover: { place: "전북 전체", since: 2022, counts: { gone: 31183, come: 7377 } } });
     expect(screen.getByTestId("light-turnover")).toHaveTextContent("2022년보다 꺼진 빛 31,183 · 켜진 빛 7,377");
+    expect(screen.getByTestId("light-turnover")).not.toHaveClass("invisible");
+  });
+
+  // The map is fitted beside the legend, so a legend that grows a second later moves the map.
+  it("그 수를 받는 동안에는 자리만 비워 둔다", () => {
+    show({ raised: "lights", turnover: { place: "전북 전체", since: 2022, counts: null } });
+    expect(screen.getByTestId("light-turnover")).toHaveClass("invisible");
   });
 
   it("빛이 없는 지도에서는 빛을 말하지 않는다", () => {

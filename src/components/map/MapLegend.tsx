@@ -48,8 +48,9 @@ export default function MapLegend({ metric, raised, turnover, scene, schoolChart
       densityUnavailable={densityUnavailable}
     >
       {turnover && (
-        <p data-testid="light-turnover" className="mt-2 border-t border-line pt-2 text-[11px] leading-relaxed text-ink-muted">
-          {turnover.since}년보다 꺼진 빛 <strong className="tabular-nums text-ink">{turnover.gone.toLocaleString("ko-KR")}</strong> · 켜진 빛 <strong className="tabular-nums text-ink">{turnover.come.toLocaleString("ko-KR")}</strong>
+        // The map is fitted beside the legend. So the lines keep their place until the numbers are there: a legend that grows would move the map.
+        <p data-testid="light-turnover" className={`mt-2 border-t border-line pt-2 text-[11px] leading-relaxed text-ink-muted ${turnover.counts ? "" : "invisible"}`}>
+          {turnover.since}년보다 꺼진 빛 <strong className="tabular-nums text-ink">{(turnover.counts?.gone ?? 10000).toLocaleString("ko-KR")}</strong> · 켜진 빛 <strong className="tabular-nums text-ink">{(turnover.counts?.come ?? 10000).toLocaleString("ko-KR")}</strong>
           <span className="block">학교별로 줄고 늘어난 수의 합 · {turnover.place}</span>
         </p>
       )}

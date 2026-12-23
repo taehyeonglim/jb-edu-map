@@ -49,6 +49,21 @@ test("학생 한 명마다 빛 하나가 켜지고, 연도와 지표를 바꾸�
   expect(errors).toEqual([]);
 });
 
+test("빛이 켜져도 지도는 처음 자리에 있다", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const camera = () => page.evaluate(() => {
+    const [{ longitude, latitude, zoom }] = window.__jbmap!.deck.getViewports() as unknown as Record<string, number>[];
+    return [longitude, latitude, zoom].map((value) => +value.toFixed(4));
+  });
+  await page.goto("/?world=gl");
+  await ready(page);
+  const first = await camera();
+  await expect(page.getByTestId("light-turnover")).toContainText("꺼진 빛 31,183", { timeout: 60000 });
+  // The button fits the province to what stands around it now.
+  await page.getByRole("button", { name: "전체보기", exact: true }).click();
+  await expect.poll(camera).toEqual(first);
+});
+
 test("발밑이 아니라 빛기둥의 위쪽을 눌러도 그 학교가 선택된다", async ({ page }) => {
   await openWorld(page, "&region=52110");
   const target = await page.evaluate(() => {
