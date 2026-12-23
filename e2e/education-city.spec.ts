@@ -127,8 +127,10 @@ test("a GPU without float blending uses readable school values instead of clippe
   page,
 }) => {
   await page.addInitScript(() => {
-    const original = WebGL2RenderingContext.prototype.getExtension;
-    WebGL2RenderingContext.prototype.getExtension = function (name: string) {
+    // @types/webxr (via @types/three) adds an overload that hides the string one.
+    const proto = WebGL2RenderingContext.prototype as { getExtension(name: string): unknown };
+    const original = proto.getExtension;
+    proto.getExtension = function (name) {
       return name === "EXT_float_blend" ? null : original.call(this, name);
     };
   });

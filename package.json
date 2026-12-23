@@ -44,7 +44,8 @@
     "next": "16.3.5",
     "nuqs": "^2.10.1",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "three": "0.188.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.63.0",
@@ -59,6 +60,7 @@
     "@types/node": "^22.20.4",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@types/three": "0.188.0",
     "@vitejs/plugin-react": "^6.1.1",
     "eslint": "^9",
     "eslint-config-next": "16.3.5",
