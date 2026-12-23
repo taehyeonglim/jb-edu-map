@@ -1,0 +1,173 @@
+{
+  "measuredAt": "2026-12-23T19:18:16.008Z",
+  "node": "v24.21.0",
+  "browser": "153.0.8010.12",
+  "url": "http://localhost:3211",
+  "note": "3 fresh browser contexts per viewport; local server; reduced motion; external tile fixtures; first run can include cold compilation. motion: one context per viewport with full motion.",
+  "runs": [
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "run": 1,
+      "mapReadyMs": 935,
+      "searchMs": 23,
+      "indicatorMs": 99,
+      "buildingRequestMs": 111,
+      "buildingReadyMs": 130,
+      "buildingRequests": 18,
+      "dataRequests": 39,
+      "dataBytes": 671079,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)"
+    },
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "run": 2,
+      "mapReadyMs": 916,
+      "searchMs": 17,
+      "indicatorMs": 96,
+      "buildingRequestMs": 112,
+      "buildingReadyMs": 120,
+      "buildingRequests": 18,
+      "dataRequests": 39,
+      "dataBytes": 671079,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)"
+    },
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "run": 3,
+      "mapReadyMs": 925,
+      "searchMs": 16,
+      "indicatorMs": 93,
+      "buildingRequestMs": 91,
+      "buildingReadyMs": 98,
+      "buildingRequests": 18,
+      "dataRequests": 39,
+      "dataBytes": 671079,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)"
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "run": 1,
+      "mapReadyMs": 912,
+      "searchMs": 17,
+      "indicatorMs": 87,
+      "buildingRequestMs": 78,
+      "buildingReadyMs": 83,
+      "buildingRequests": 5,
+      "dataRequests": 39,
+      "dataBytes": 671079,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)"
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "run": 2,
+      "mapReadyMs": 896,
+      "searchMs": 19,
+      "indicatorMs": 91,
+      "buildingRequestMs": 41,
+      "buildingReadyMs": 78,
+      "buildingRequests": 5,
+      "dataRequests": 39,
+      "dataBytes": 671079,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)"
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "run": 3,
+      "mapReadyMs": 908,
+      "searchMs": 19,
+      "indicatorMs": 87,
+      "buildingRequestMs": 75,
+      "buildingReadyMs": 79,
+      "buildingRequests": 5,
+      "dataRequests": 39,
+      "dataBytes": 671079,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)"
+    }
+  ],
+  "motion": [
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "deviceScaleFactor": 1,
+      "cpuSlowdown": 1,
+      "world": "webgpu",
+      "lightsReadyMs": 1521,
+      "sentForMap": {
+        "scripts": 890958,
+        "data": 76221,
+        "scene": 592915
+      },
+      "sentInAll": {
+        "scripts": 913707,
+        "data": 103810,
+        "scene": 592915
+      },
+      "restingDraws": 0,
+      "drag": {
+        "frames": 301,
+        "p50Ms": 16.7,
+        "p95Ms": 16.8,
+        "maxMs": 33.3
+      },
+      "years": {
+        "frames": 420,
+        "p50Ms": 16.7,
+        "p95Ms": 16.8,
+        "maxMs": 33.4
+      }
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "deviceScaleFactor": 3,
+      "cpuSlowdown": 4,
+      "world": "webgpu",
+      "lightsReadyMs": 3030,
+      "sentForMap": {
+        "scripts": 647984,
+        "data": 76221,
+        "scene": 592915
+      },
+      "sentInAll": {
+        "scripts": 913707,
+        "data": 103810,
+        "scene": 592915
+      },
+      "restingDraws": 0,
+      "drag": {
+        "frames": 301,
+        "p50Ms": 16.7,
+        "p95Ms": 16.8,
+        "maxMs": 16.8
+      },
+      "years": {
+        "frames": 426,
+        "p50Ms": 16.7,
+        "p95Ms": 16.8,
+        "maxMs": 66.6
+      }
+    }
+  ]
+}

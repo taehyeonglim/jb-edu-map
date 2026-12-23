@@ -1,0 +1,163 @@
+{
+  "measuredAt": "2026-12-23T19:17:18.230Z",
+  "node": "v24.21.0",
+  "browser": "153.0.8010.12",
+  "url": "http://localhost:3212",
+  "note": "3 fresh browser contexts per viewport; local server; reduced motion; external tile fixtures; first run can include cold compilation. motion: one context per viewport with full motion.",
+  "runs": [
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "run": 1,
+      "mapReadyMs": 925,
+      "searchMs": 14,
+      "indicatorMs": 125,
+      "buildingRequestMs": 161,
+      "buildingReadyMs": 195,
+      "buildingRequests": 18,
+      "dataRequests": 38,
+      "dataBytes": 519592,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)"
+    },
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "run": 2,
+      "mapReadyMs": 943,
+      "searchMs": 16,
+      "indicatorMs": 115,
+      "buildingRequestMs": 169,
+      "buildingReadyMs": 180,
+      "buildingRequests": 18,
+      "dataRequests": 38,
+      "dataBytes": 519592,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)"
+    },
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "run": 3,
+      "mapReadyMs": 942,
+      "searchMs": 15,
+      "indicatorMs": 137,
+      "buildingRequestMs": 131,
+      "buildingReadyMs": 178,
+      "buildingRequests": 18,
+      "dataRequests": 38,
+      "dataBytes": 519592,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)"
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "run": 1,
+      "mapReadyMs": 930,
+      "searchMs": 20,
+      "indicatorMs": 113,
+      "buildingRequestMs": 63,
+      "buildingReadyMs": 67,
+      "buildingRequests": 5,
+      "dataRequests": 38,
+      "dataBytes": 519592,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)"
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "run": 2,
+      "mapReadyMs": 928,
+      "searchMs": 22,
+      "indicatorMs": 108,
+      "buildingRequestMs": 60,
+      "buildingReadyMs": 65,
+      "buildingRequests": 5,
+      "dataRequests": 38,
+      "dataBytes": 519592,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)"
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "run": 3,
+      "mapReadyMs": 922,
+      "searchMs": 21,
+      "indicatorMs": 113,
+      "buildingRequestMs": 60,
+      "buildingReadyMs": 65,
+      "buildingRequests": 5,
+      "dataRequests": 38,
+      "dataBytes": 519592,
+      "renderer": "ANGLE (Apple, ANGLE Metal Renderer: Apple M3 Max, Unspecified Version)"
+    }
+  ],
+  "motion": [
+    {
+      "viewport": {
+        "width": 1440,
+        "height": 900
+      },
+      "deviceScaleFactor": 1,
+      "cpuSlowdown": 1,
+      "world": "none",
+      "lightsReadyMs": null,
+      "sentForMap": {
+        "scripts": 612038,
+        "data": 76147,
+        "scene": 0
+      },
+      "sentInAll": {
+        "scripts": 612038,
+        "data": 76147,
+        "scene": 0
+      },
+      "restingDraws": 0,
+      "drag": {
+        "frames": 297,
+        "p50Ms": 16.7,
+        "p95Ms": 16.7,
+        "maxMs": 33.3
+      },
+      "years": null
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "deviceScaleFactor": 3,
+      "cpuSlowdown": 4,
+      "world": "none",
+      "lightsReadyMs": null,
+      "sentForMap": {
+        "scripts": 612038,
+        "data": 76147,
+        "scene": 0
+      },
+      "sentInAll": {
+        "scripts": 612038,
+        "data": 76147,
+        "scene": 0
+      },
+      "restingDraws": 0,
+      "drag": {
+        "frames": 301,
+        "p50Ms": 16.7,
+        "p95Ms": 16.7,
+        "maxMs": 16.8
+      },
+      "years": null
+    }
+  ]
+}

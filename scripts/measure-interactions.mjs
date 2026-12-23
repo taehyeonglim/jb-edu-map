@@ -20,26 +20,67 @@ const browser = await chromium.launch(
 const runs = [];
 const motion = [];
 
-/** Frame intervals while the map is dragged and the years play, and what is drawn at rest. */
-async function measureMotion(viewport) {
-  const context = await browser.newContext({ viewport });
+/** A copy for offline use would be downloaded in the middle of a measurement. */
+const serviceWorkers = "block";
+
+/** Bytes sent so far. They are compressed: a server that compresses better sends less. */
+const sentBytes = (page) =>
+  page.evaluate(() => {
+    const sum = (part) =>
+      performance
+        .getEntriesByType("resource")
+        .filter((r) => new URL(r.name).pathname.startsWith(part))
+        .reduce((total, r) => total + r.encodedBodySize, 0);
+    return {
+      scripts: sum("/_next/static/chunks/"),
+      data: sum("/data/"),
+      scene: sum("/world/"),
+    };
+  });
+
+/**
+ * When the lights are there and what had to be downloaded for them, frame intervals while the
+ * map is dragged and the years play, and what is drawn at rest. `cpuSlowdown` stands in for the
+ * slower processor of a phone. The graphics chip is still this computer's own.
+ */
+async function measureMotion({
+  viewport,
+  deviceScaleFactor = 1,
+  cpuSlowdown = 1,
+}) {
+  const context = await browser.newContext({
+    viewport,
+    deviceScaleFactor,
+    serviceWorkers,
+  });
   const page = await context.newPage();
+  const devtools = await context.newCDPSession(page);
+  await devtools.send("Emulation.setCPUThrottlingRate", { rate: cpuSlowdown });
+  const start = performance.now();
   await page.goto(`${url}/?scene=city`);
   await page
     .locator('#school-map[data-labels-ready="true"]')
     .waitFor({ timeout: 60000 });
+  const sentForMap = await sentBytes(page);
   // The light screen reports its own first frame; without it the map is ready already.
-  await page
+  const world = await page
     .waitForFunction(
-      () =>
-        !["loading", undefined].includes(
-          document.getElementById("school-map").dataset.world,
-        ),
+      () => {
+        const state = document.getElementById("school-map").dataset.world;
+        return state === "loading" ? null : state;
+      },
       null,
       { timeout: 15000 },
     )
-    .catch(() => {});
+    .then(
+      (state) => state.jsonValue(),
+      () => "none",
+    );
+  const lightsReadyMs = ["none", "off"].includes(world)
+    ? null
+    : Math.round(performance.now() - start);
   await page.waitForTimeout(5000);
+  const sentInAll = await sentBytes(page);
   const restingDraws = await page.evaluate(async () => {
     const deck = window.__jbmap.deck;
     const original = deck.props.onAfterRender;
@@ -99,11 +140,19 @@ async function measureMotion(viewport) {
         await page.waitForTimeout(1200);
       })
     : null;
-  const world = await page.evaluate(
-    () => document.getElementById("school-map").dataset.world ?? "none",
-  );
   await context.close();
-  return { viewport, world, restingDraws, drag, years };
+  return {
+    viewport,
+    deviceScaleFactor,
+    cpuSlowdown,
+    world,
+    lightsReadyMs,
+    sentForMap,
+    sentInAll,
+    restingDraws,
+    drag,
+    years,
+  };
 }
 
 try {
@@ -115,6 +164,7 @@ try {
       const context = await browser.newContext({
         viewport,
         reducedMotion: "reduce",
+        serviceWorkers,
       });
       const page = await context.newPage();
       let buildingRequests = 0;
@@ -272,7 +322,11 @@ try {
       });
       await context.close();
     }
-    if (gpu) motion.push(await measureMotion(viewport));
+    const asPhone = viewport.width < 1024 && {
+      deviceScaleFactor: 3,
+      cpuSlowdown: 4,
+    };
+    if (gpu) motion.push(await measureMotion({ viewport, ...asPhone }));
   }
   await mkdir(dirname(output), { recursive: true });
   await writeFile(
