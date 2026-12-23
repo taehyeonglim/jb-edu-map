@@ -232,6 +232,28 @@ describe("useCamera", () => {
     expect(y).toBeLessThan(layout.size.height - layout.insets.bottom - 24);
   });
 
+  it.each([[844, 390, false], [667, 375, true]])("눕힌 휴대폰(%s×%s)에서는 기둥을 다 보여주고 그 오른쪽에 카드 자리를 남긴다", (width, height, mobile) => {
+    const layout: HudLayout & { headroom: number } = {
+      size: { width, height }, headroom: 64,
+      insets: { top: 64, right: 12, bottom: 78, left: 12 },
+      legend: { left: width - 232, top: height - 66, width: 220, height: 54 }, peek: null, obstacles: [],
+    };
+    const { result } = renderHook(() => useCamera({ ...PLAIN, layout, selectedSchool: SCHOOL, look: "world", mobile, pillarShare: () => 0.6 }));
+    const { foot, top } = pillarOnScreen(new WebMercatorViewport({ ...layout.size, ...result.current.cameraViewState! }), { lng: SCHOOL.lng!, lat: SCHOOL.lat! }, 0.6);
+    expect(top[1]).toBeGreaterThan(layout.insets.top);
+    expect(foot[1]).toBeLessThan(height - layout.insets.bottom - 40); // its name stands below it
+    expect(foot[0]).toBeGreaterThan(80); // the zoom buttons are there
+    // The card, and beside it where the map and the buildings come from.
+    expect(width - foot[0]).toBeGreaterThanOrEqual(22 + 304 + 12 + 204 + 12);
+  });
+
+  it("답 옆에 카드를 띄울 자리가 없는 폭에서는 학교를 남은 자리 가운데에 둔다", () => {
+    const layout: HudLayout = { size: { width: 844, height: 390 }, insets: { top: 64, right: 12, bottom: 12, left: 412 }, legend: null, peek: null, obstacles: [] };
+    const { result } = renderHook(() => useCamera({ ...PLAIN, layout, selectedSchool: SCHOOL, look: "world", mobile: false, asking: true, pillarShare: () => 0.2 }));
+    const [x] = new WebMercatorViewport({ ...layout.size, ...result.current.cameraViewState! }).project([SCHOOL.lng!, SCHOOL.lat!]);
+    expect(x).toBeCloseTo((412 + 844 - 12) / 2, 0);
+  });
+
   describe("휴대폰에서 기둥이 선 학교를 고르면", () => {
     const phone = { ...phoneOf(390, 844), headroom: 90 };
     const pillarOf = (share: number) => {

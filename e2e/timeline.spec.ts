@@ -94,7 +94,8 @@ test("추이 그래프에서 연도를 눌러도 지도가 그 해로 바뀐다"
 
 for (const [width, height, path] of [
   [1440, 900, "/"], [1280, 720, "/"], [1024, 768, "/"], [1024, 768, "/?indicator=closed_schools"],
-  [820, 1100, "/"], [390, 844, "/"], [390, 844, "/?indicator=closed_schools"], [360, 640, "/"], [390, 844, "/?school=B000005959"],
+  [820, 1100, "/"], [820, 1100, "/?indicator=closed_schools"], [390, 844, "/"], [390, 844, "/?indicator=closed_schools"], [360, 640, "/"], [390, 844, "/?school=B000005959"],
+  [844, 390, "/"], [844, 390, "/?indicator=closed_schools"], [667, 375, "/"], [667, 375, "/?school=B000005959"],
 ] as const) {
   test(`연도 막대가 ${width}×${height} ${path} 화면에서 다른 조작부와 겹치지 않는다`, async ({ page }) => {
     await page.setViewportSize({ width, height });

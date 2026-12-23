@@ -18,6 +18,16 @@ describe("pillarOnScreen", () => {
     expect(length(0)).toBeCloseTo(0, 6);
     expect(length(0.1) / length(0.05)).toBeCloseTo(2, 1);
   });
+
+  it("is shorter on the low screen of a phone on its side, and no longer on a high one", () => {
+    const share = (height: number) => {
+      const { foot, top } = pillarOnScreen(new WebMercatorViewport({ width: 844, height, longitude: 127.1, latitude: 35.8, zoom: 9.5, pitch: 45 }), middle, 1);
+      return (foot[1] - top[1]) / height;
+    };
+    expect(share(390)).toBeCloseTo(share(600), 1);
+    expect(pillarPixels(9.5, 844)).toBe(pillarPixels(9.5));
+    expect(pillarPixels(9.5, 1080)).toBe(pillarPixels(9.5));
+  });
 });
 
 describe("pillarAt", () => {

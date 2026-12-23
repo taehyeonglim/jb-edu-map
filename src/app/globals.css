@@ -29,7 +29,9 @@
   --panel-glow: 0 0 24px rgba(67, 207, 224, .08);
   --control-radius: 3px;
   --control-duration: 180ms;
+  --header: 104px;
   --map-top: 180px;
+  --bars: 132px;
   position: relative;
   height: 100dvh;
   width: 100%;
@@ -66,7 +68,7 @@
 .cyber-shell * { scrollbar-width: thin; scrollbar-color: var(--color-line) transparent; }
 .cyber-command { position: absolute; inset: 0 0 auto; z-index: 40; pointer-events: none; }
 .cyber-command > * { pointer-events: auto; }
-.cyber-header { min-height: 104px; background: rgba(5,16,26,.98); border-bottom: 1px solid var(--color-line); }
+.cyber-header { min-height: var(--header); background: rgba(5,16,26,.98); border-bottom: 1px solid var(--color-line); }
 .cyber-brand::before { content: ""; width: 16px; height: 16px; border: 1px solid var(--color-accent); box-shadow: inset 0 0 8px rgba(67,207,224,.3); transform: rotate(45deg); margin-right: 12px; }
 .cyber-kpi-rail { height: 64px; padding: 6px 12px; background: linear-gradient(180deg,rgba(5,16,26,.96),rgba(5,16,26,.72)); }
 .cyber-kpi { position: relative; border-top: 1px solid var(--color-line); border-bottom: 1px solid var(--color-line); background: rgba(13,34,48,.92); }
@@ -84,7 +86,7 @@
 .cyber-explore-button[aria-expanded="true"] { background-color: var(--color-accent-soft); }
 .cyber-corner { position: absolute; left: 12px; top: var(--map-top); z-index: 25; display: flex; gap: 6px; }
 /* A phone stacks three bars at the bottom: the legend (12px), the years (72px) and the summary (132px). */
-.cyber-analysis-peek { position: absolute; left: 64px; right: 12px; bottom: 132px; z-index: 25; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-inline: 12px; text-align: left; }
+.cyber-analysis-peek { position: absolute; left: 64px; right: 12px; bottom: var(--bars); z-index: 25; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-inline: 12px; text-align: left; }
 
 /* 지도에게 묻기: beside the map, or below it on a phone. A number in an answer is lit like the cell it comes from. */
 .cyber-ask { --light: #ffb254; --fill: #081723; background-color: var(--fill); position: absolute; inset: auto 0 0; z-index: 35; flex-direction: column; height: 52dvh; border-width: 1px 0 0; border-radius: 0; font-size: 13px; line-height: 1.6; word-break: keep-all; animation: cyber-panel-in var(--control-duration) ease-out; }
@@ -381,10 +383,27 @@
   .cyber-legend[data-school-selected="true"] .cyber-legend-body { max-height: min(40dvh, 360px); }
 }
 @media (max-width: 1023px) {
+  .cyber-timeline-caption[data-notice="true"] + .cyber-timeline-stops label { grid-template-rows: 14px 13px; }
   .cyber-explorer :where(button, summary, input:not([type="checkbox"]), select) { min-height: 44px; }
   /* The answers lie over everything at the bottom, and the map needs the room that is left. */
   .cyber-shell:has(.cyber-ask:not([hidden])) :is(.cyber-kpi-rail, .cyber-timeline, .cyber-legend, .cyber-analysis-peek, .deck-widget) { display: none; }
   .cyber-shell:has(.cyber-ask:not([hidden])) .cyber-fallback { padding-bottom: calc(52dvh + 16px); }
+}
+/* A phone on its side: one line above the map and one below it. What opens stands beside it. */
+@media (max-width: 1023px) and (max-height: 480px) and (orientation: landscape) {
+  .cyber-shell { --header: 52px; --map-top: 60px; --bars: 78px; --side: min(400px, 48vw); }
+  .cyber-header { flex-direction: row; align-items: center; gap: 12px; padding-block: 0; }
+  .cyber-topics { justify-content: flex-start; }
+  .cyber-kpi-rail, .cyber-analysis-peek { display: none; }
+  .cyber-timeline { left: 74px; right: 240px; bottom: 12px; }
+  .cyber-legend:has([aria-expanded="false"]) { width: 220px; }
+  .cyber-settings { width: 204px; }
+  .cyber-settings details[open] { max-height: calc(100dvh - var(--map-top) - 128px); }
+  .cyber-explorer { inset: 8px auto 8px 8px; width: min(460px, 64vw); max-height: none; }
+  .cyber-ask { inset: var(--header) auto 0 0; width: var(--side); height: auto; border-width: 0 1px 0 0; }
+  .cyber-shell:has(.cyber-ask:not([hidden])) .cyber-corner { left: calc(var(--side) + 12px); }
+  .cyber-shell .cyber-fallback { padding-bottom: 78px; scroll-padding-bottom: 78px; }
+  .cyber-shell:has(.cyber-ask:not([hidden])) .cyber-fallback { padding-bottom: 12px; padding-left: calc(var(--side) + 16px); }
 }
 @media (min-width: 1024px), (orientation: landscape) {
   .cyber-story { --edge: clamp(20px, 2.8vw, 56px); }

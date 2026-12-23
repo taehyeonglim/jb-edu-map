@@ -70,6 +70,27 @@ test("이번 달 한도를 다 쓰면 그렇게 말한다", async ({ page }) => 
   await expect(panel(page).getByRole("button", { name: "다시 묻기" })).toBeHidden();
 });
 
+test.describe("눕힌 휴대폰", () => {
+  test.use({ viewport: { width: 844, height: 390 } });
+
+  test("답은 왼쪽에, 답의 시군은 그 오른쪽에 보인다", async ({ page }) => {
+    await open(page);
+    await ask(page, FALL);
+    await expect(newest(page)).toContainText("가장 많이 줄어든 시군은 전주시입니다");
+    const header = (await page.getByRole("banner").boundingBox())!, answers = (await panel(page).boundingBox())!;
+    expect(answers.width).toBeLessThan(844 * 0.55);
+    expect(answers.height).toBeGreaterThan(390 * 0.8);
+    await expect.poll(async () => {
+      const { left, right, top, bottom } = await bordersOf(page, "52110");
+      return left > answers.x + answers.width && right < 844 && top > header.y + header.height && bottom < 390 && bottom - top > 120;
+    }).toBe(true);
+    for (const name of ["학교·통계", "지도에게 묻기"]) {
+      const { x } = (await page.getByRole("button", { name, exact: true }).boundingBox())!;
+      expect(x, name).toBeGreaterThanOrEqual(answers.x + answers.width);
+    }
+  });
+});
+
 test.describe("휴대폰", () => {
   test.use({ viewport: { width: 390, height: 844 } });
 

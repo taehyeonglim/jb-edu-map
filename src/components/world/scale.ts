@@ -12,10 +12,15 @@ export const ramp = (from: number, to: number, value: number) => {
   return soft(Math.min(1, Math.max(0, (value - from) / (to - from))));
 };
 
+/** On a lower screen than this, such as a phone on its side, all pillars are shorter by the same share. */
+const LOW = 600;
+
 /** Length in pixels, seen from the side, of the pillar of the largest value. It grows a little when zooming in, never the ratios. */
-export const pillarPixels = (zoom: number) => 230 + 40 * ramp(8.5, 12, zoom) + 230 * ramp(12.5, 16.5, zoom);
+export const pillarPixels = (zoom: number, height = LOW) =>
+  Math.min(1, height / LOW) * (230 + 40 * ramp(8.5, 12, zoom) + 230 * ramp(12.5, 16.5, zoom));
 
 interface PillarViewport {
+  height: number;
   zoom: number;
   scale: number;
   distanceScales: { unitsPerMeter: number[] };
@@ -24,7 +29,7 @@ interface PillarViewport {
 
 /** Foot and top on screen of a pillar that has `share` (0..1) of the full height. */
 export function pillarOnScreen(viewport: PillarViewport, { lng, lat }: { lng: number; lat: number }, share: number) {
-  const meters = (pillarPixels(viewport.zoom) * share) / viewport.scale / viewport.distanceScales.unitsPerMeter[2];
+  const meters = (pillarPixels(viewport.zoom, viewport.height) * share) / viewport.scale / viewport.distanceScales.unitsPerMeter[2];
   const [x, y] = viewport.project([lng, lat, 0]), [topX, topY] = viewport.project([lng, lat, meters]);
   return { foot: [x, y] as [number, number], top: [topX, topY] as [number, number] };
 }

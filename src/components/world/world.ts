@@ -138,7 +138,7 @@ export async function createWorld({ canvas, assets, relief, edges, forceWebGL, c
       u.t.value = t;
       u.ease.value = ease;
       u.size.value.set(viewport.width, viewport.height);
-      u.pillar.value = pillarPixels(zoom) / scale;
+      u.pillar.value = pillarPixels(zoom, viewport.height) / scale;
       u.spread.value = (1.7 + 5.3 * ramp(8.5, 12, zoom) + 9 * near) / scale;
       u.grain.value = (1 + 0.9 * near) * (1 + 0.7 * sparse);
       u.gain.value = 1 + 2.2 * sparse;

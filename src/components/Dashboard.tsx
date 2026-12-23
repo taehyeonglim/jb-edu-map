@@ -705,7 +705,7 @@ function DashboardInner({
                     ?.scrollIntoView({ block: "nearest" }),
                 );
               }}
-              className={`${panelOpen ? "hidden" : ""} absolute bottom-[132px] left-16 right-3 z-10 rounded-xl border border-accent/30 bg-surface p-3 text-left text-sm shadow-lg lg:hidden`}
+              className={`${panelOpen ? "hidden" : ""} absolute bottom-[var(--bars)] left-16 right-3 z-10 rounded-xl border border-accent/30 bg-surface p-3 text-left text-sm shadow-lg lg:hidden`}
             >
               <span className="font-semibold">{selectedSchool.name}</span>
               <span className="ml-2 text-xs text-ink-muted">

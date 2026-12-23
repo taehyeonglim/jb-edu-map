@@ -55,22 +55,28 @@ const frameAround = ({ size, insets, legend, peek, headroom = 0 }: Room) => ({
 /** What the card of a school takes below it, gap included: all of it, and the least that still tells something. */
 const CARD_BELOW = { most: 342, least: 190 };
 
+/** What the card takes to the right of a school: itself, and the notes about the map in the corner. */
+const CARD_BESIDE = 542;
+
 /** The name of a school, under the foot of its pillar. */
 const NAME_BELOW = 48;
 
 /**
  * Puts a school in the lower part of the free area, leaving room for its card
  * above. A phone has none beside it, so under a pillar the card goes below.
+ * On its side a phone has only that, so the school moves over to the left.
  * Without a card (`alone`) the pillar stands in the middle.
  */
 function frameSchool(school: { longitude: number; latitude: number; zoom: number }, { size, insets, legend, headroom = 0 }: Room, pitch: number, mobile: boolean, share: number, alone: boolean) {
   const floor = size.height - Math.max(insets.bottom, legend ? size.height - legend.top + 12 : 0);
   const viewport = new WebMercatorViewport({ ...school, ...size, pitch, bearing: 0 });
-  const x = insets.left + (size.width - insets.left - insets.right) / 2;
+  const low = size.height <= 480 && size.width > size.height;
+  const right = size.width - insets.right;
+  const x = low && !alone ? Math.max(100, Math.min((insets.left * 2 + right) / 3, right - CARD_BESIDE)) : (insets.left + right) / 2;
   let y = insets.top + headroom + Math.max(80, floor - insets.top - headroom) * (mobile ? 0.9 : 0.65);
   const { foot, top } = pillarOnScreen(viewport, { lng: school.longitude, lat: school.latitude }, share);
   const length = foot[1] - top[1];
-  if (alone) y = Math.min((insets.top + floor + length) / 2, floor - NAME_BELOW);
+  if (alone || low) y = Math.min((insets.top + floor + length) / 2, floor - NAME_BELOW);
   else if (mobile && share > 0) y = Math.min(Math.max(insets.top + length, floor - CARD_BELOW.most), floor - CARD_BELOW.least);
   return viewport.panByPosition([school.longitude, school.latitude], [x, y]);
 }
@@ -179,7 +185,7 @@ export function useCamera({
     if (shot === "school" && located) {
       const zoom = Math.min(18, Math.max(current?.zoom ?? 0, SCHOOL_ZOOM));
       const spot = { longitude: located.lng, latitude: located.lat, zoom };
-      target = { ...overview, zoom, ...frameSchool(spot, layout, scenePitch(look, zoom, mobile), mobile, pillarShare?.(located) ?? 0, telling || (asking && mobile)) };
+      target = { ...overview, zoom, ...frameSchool(spot, layout, scenePitch(look, zoom, mobile), mobile, pillarShare?.(located) ?? 0, telling || (asking && layout.size.width < 1024)) };
     } else if (shot === "region" && region) {
       target = {
         ...fitRegion(region.properties.bbox, layout.size, {

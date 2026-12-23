@@ -10,6 +10,9 @@ const SCREENS = [
   { width: 1440, height: 900, share: 0.58 },
   { width: 1920, height: 1080, share: 0.6 },
   { width: 390, height: 844, share: 0.72 },
+  // 눕힌 휴대폰: 머리글과 아래 막대를 한 줄씩으로 줄여 지도 자리를 낸다.
+  { width: 844, height: 390, share: 0.38 },
+  { width: 667, height: 375, share: 0.45 },
 ];
 
 for (const { width, height, share } of SCREENS) {
