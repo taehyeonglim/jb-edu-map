@@ -6,8 +6,106 @@ import { dirname } from "node:path";
 // deterministic fixtures; this measures UI readiness, not VWorld latency/FPS.
 const url = process.env.MEASURE_URL ?? "http://localhost:3100";
 const output = process.env.MEASURE_OUTPUT ?? "test-results/performance.json";
-const browser = await chromium.launch();
+// MEASURE_GPU=1 uses this computer's own GPU and adds how smoothly the map moves.
+// The default software renderer says nothing about that, and never opens the light screen.
+const gpu = process.env.MEASURE_GPU === "1";
+const browser = await chromium.launch(
+  gpu
+    ? {
+        channel: "chromium",
+        args: ["--enable-gpu", "--enable-unsafe-webgpu", "--ignore-gpu-blocklist"],
+      }
+    : {},
+);
 const runs = [];
+const motion = [];
+
+/** Frame intervals while the map is dragged and the years play, and what is drawn at rest. */
+async function measureMotion(viewport) {
+  const context = await browser.newContext({ viewport });
+  const page = await context.newPage();
+  await page.goto(`${url}/?scene=city`);
+  await page
+    .locator('#school-map[data-labels-ready="true"]')
+    .waitFor({ timeout: 60000 });
+  // The light screen reports its own first frame; without it the map is ready already.
+  await page
+    .waitForFunction(
+      () =>
+        !["loading", undefined].includes(
+          document.getElementById("school-map").dataset.world,
+        ),
+      null,
+      { timeout: 15000 },
+    )
+    .catch(() => {});
+  await page.waitForTimeout(5000);
+  const restingDraws = await page.evaluate(async () => {
+    const deck = window.__jbmap.deck;
+    const original = deck.props.onAfterRender;
+    let draws = 0;
+    deck.setProps({
+      onAfterRender: (...args) => {
+        draws++;
+        original?.(...args);
+      },
+    });
+    // Setting a prop may ask for one frame of its own.
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    draws = 0;
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    deck.setProps({ onAfterRender: original });
+    return draws;
+  });
+  const frames = async (action) => {
+    await page.evaluate(() => {
+      const times = (window.__frames = []);
+      const note = (now) => {
+        times.push(now);
+        if (window.__frames === times) requestAnimationFrame(note);
+      };
+      requestAnimationFrame(note);
+    });
+    await action();
+    const intervals = await page.evaluate(() => {
+      const times = window.__frames;
+      window.__frames = null;
+      return times.slice(1).map((time, i) => time - times[i]);
+    });
+    intervals.sort((a, b) => a - b);
+    const at = (share) =>
+      Math.round(
+        intervals[Math.min(intervals.length - 1, Math.floor(intervals.length * share))] * 10,
+      ) / 10;
+    return { frames: intervals.length, p50Ms: at(0.5), p95Ms: at(0.95), maxMs: at(1) };
+  };
+  const [x, y] = [viewport.width / 2, viewport.height * 0.45];
+  const drag = await frames(async () => {
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    for (let step = 0; step < 150; step++) {
+      await page.mouse.move(x + Math.sin(step / 12) * 140, y + Math.cos(step / 17) * 60);
+      await page.waitForTimeout(16);
+    }
+    await page.mouse.up();
+  });
+  await page.waitForTimeout(1500);
+  const play = page.getByRole("button", { name: /부터 재생$/ });
+  const years = (await play.count())
+    ? await frames(async () => {
+        await play.click();
+        await page.waitForTimeout(1000);
+        await play.waitFor({ timeout: 30000 });
+        await page.waitForTimeout(1200);
+      })
+    : null;
+  const world = await page.evaluate(
+    () => document.getElementById("school-map").dataset.world ?? "none",
+  );
+  await context.close();
+  return { viewport, world, restingDraws, drag, years };
+}
+
 try {
   for (const viewport of [
     { width: 1440, height: 900 },
@@ -174,6 +272,7 @@ try {
       });
       await context.close();
     }
+    if (gpu) motion.push(await measureMotion(viewport));
   }
   await mkdir(dirname(output), { recursive: true });
   await writeFile(
@@ -184,14 +283,15 @@ try {
         node: process.version,
         browser: browser.version(),
         url,
-        note: "3 fresh browser contexts per viewport; local server; reduced motion; external tile fixtures; first run can include cold compilation.",
+        note: "3 fresh browser contexts per viewport; local server; reduced motion; external tile fixtures; first run can include cold compilation. motion: one context per viewport with full motion.",
         runs,
+        ...(gpu ? { motion } : {}),
       },
       null,
       2,
     ) + "\n",
   );
-  console.log(JSON.stringify({ output, runs }));
+  console.log(JSON.stringify({ output, runs, motion }));
 } finally {
   await browser.close();
 }
