@@ -290,3 +290,18 @@ it("does not bring up the keyboard of a phone by itself", async () => {
   await waitFor(() => expect(within(panel()).getByRole("heading", { name: "지도에게 묻기" })).toHaveFocus());
   expect(box()).not.toHaveFocus();
 });
+
+it("leaves a visitor who is quicker than the panel in the box", async () => {
+  vi.unstubAllGlobals();
+  stubBrowser({ phone: true });
+  await openDashboard("", { canAsk: true });
+  // On a slow phone the next frame is a while away.
+  const frames: FrameRequestCallback[] = [];
+  const later = vi.spyOn(window, "requestAnimationFrame").mockImplementation((frame) => frames.push(frame));
+  fireEvent.click(opener());
+  await waitFor(() => expect(box()).toBeInTheDocument());
+  box().focus();
+  later.mockRestore();
+  act(() => frames.forEach((frame) => frame(performance.now())));
+  expect(box()).toHaveFocus();
+});

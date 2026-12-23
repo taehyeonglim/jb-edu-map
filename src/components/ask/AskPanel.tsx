@@ -87,6 +87,8 @@ export default function AskPanel({ open, draft, about, run, onClose }: AskPanelP
 
   const onOpen = useEffectEvent(() => {
     if (draft) box.current!.value = draft.question.slice(0, LONGEST_QUESTION);
+    // On a slow phone the visitor may have tapped the box before this frame came.
+    if (document.activeElement === box.current) return;
     // On a phone the keyboard would hide the suggestions.
     (onPhone() && !draft ? title : box).current?.focus({ preventScroll: true });
   });
