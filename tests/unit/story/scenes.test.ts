@@ -67,7 +67,11 @@ describe("what the story says", () => {
 
   it("ends at the school with the most students, and hands over", () => {
     expect(last(scene("yours"))).toMatchObject({ headline: "우리 학교의 빛은 어디에 있을까요?", command: { school: "B000026538" } });
-    expect(scene("yours").body[0]).toBe("지금 보이는 학교는 학생이 가장 많은 군산금빛초등학교, 1,607명입니다.");
+    expect(scene("yours").body).toEqual([
+      "지금 보이는 학교는 학생이 가장 많은 군산금빛초등학교, 1,607명입니다.",
+      // Five surveys are four years apart, so "5년 동안" would be a year too many.
+      "753곳 모두 이름으로 찾아 2022년부터 2026년까지의 변화를 볼 수 있습니다.",
+    ]);
   });
 
   it("does not speak of lights where none are drawn", () => {

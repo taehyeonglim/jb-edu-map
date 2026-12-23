@@ -5,7 +5,9 @@ import { describe, expect, it } from "vitest";
 import MetricCommandRail from "@/components/panels/MetricCommandRail";
 import { GROUP_LABELS, GROUP_ORDER } from "@/lib/indicators/groups";
 import { INDICATORS } from "@/lib/indicators/registry";
+import type { SeriesFile } from "@/lib/indicators/types";
 import { useMapQuery } from "@/lib/state/urlState";
+import { displayLabel } from "@/lib/stats";
 
 /** Stands for the menus, links and search that change the metric from outside the rail. */
 function Elsewhere() {
@@ -16,10 +18,12 @@ function Elsewhere() {
   </>;
 }
 
-const show = (searchParams = "") => render(<><MetricCommandRail /><Elsewhere /></>, { wrapper: withNuqsTestingAdapter({ searchParams, hasMemory: true }) });
+const students: SeriesFile = { id: "students_total", rows: [2022, 2026].map((year) => ({ year, regionCode: "52", value: year })) };
+const series = { students_total: students };
+const show = (searchParams = "") => render(<><MetricCommandRail series={series} /><Elsewhere /></>, { wrapper: withNuqsTestingAdapter({ searchParams, hasMemory: true }) });
 const rail = () => screen.getByRole("navigation", { name: "전체 지도 지표" });
 const metrics = () => within(rail()).getAllByRole("button").map((button) => button.textContent);
-const labels = (group: string) => INDICATORS.filter((item) => item.group === group).map((item) => item.label);
+const labels = (group: string) => INDICATORS.filter((item) => item.group === group).map((item) => displayLabel(item, series));
 
 describe("MetricCommandRail", () => {
   it("lists the group of the metric on the map, and only that one", () => {
@@ -36,8 +40,13 @@ describe("MetricCommandRail", () => {
       expect(within(rail()).getByRole("group", { name: GROUP_LABELS[group] })).toBeVisible();
       return metrics();
     });
-    expect([...seen].sort()).toEqual(INDICATORS.map((item) => item.label).sort());
+    expect([...seen].sort()).toEqual(INDICATORS.map((item) => displayLabel(item, series)).sort());
     expect(screen.getByTestId("metric")).toHaveTextContent("students_total");
+  });
+
+  it("names the surveys that a change lies between, like the rest of the page", () => {
+    show("?indicator=students_change_5y");
+    expect(within(rail()).getByRole("button", { name: "학생수 2022→2026 증감률" })).toHaveAttribute("aria-pressed", "true");
   });
 
   it("follows the map to another group, also after someone looked elsewhere", () => {

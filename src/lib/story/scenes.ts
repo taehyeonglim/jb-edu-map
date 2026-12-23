@@ -139,7 +139,7 @@ export function storyScenes({ bundle, history, grades, lights }: {
       steps: [{ headline: lights ? "우리 학교의 빛은 어디에 있을까요?" : "우리 학교에는 몇 명이 다닐까요?", command: show({ school: top.id }), ms: 10000 }],
       body: [
         `지금 보이는 학교는 학생이 가장 많은 ${top.name}, ${count(top.students ?? 0)}명입니다.`,
-        `${count(schools.length)}곳 모두 이름으로 찾아 5년 동안의 변화를 볼\u00a0수\u00a0있습니다.`,
+        `${count(schools.length)}곳 모두 이름으로 찾아 ${first.year}년부터 ${latest}년까지의 변화를 볼\u00a0수\u00a0있습니다.`,
       ],
     },
   ];

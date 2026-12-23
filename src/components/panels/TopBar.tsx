@@ -118,7 +118,7 @@ export default function TopBar({ bundle, onExploreIssues, onFind, onStory }: Top
         {bundle && kpiFile ? `기준 ${kpiFile.referenceDate}` : <SkeletonBar className="h-4 w-20" />}
       </span>
     </section>
-    {bundle && <MetricCommandRail />}
+    {bundle && <MetricCommandRail series={bundle.series} />}
     </div>
   );
 }
