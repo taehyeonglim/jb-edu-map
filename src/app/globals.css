@@ -135,6 +135,8 @@
 .cyber-hud { border-color: var(--color-accent); }
 .cyber-hud h2 { letter-spacing: -.025em; }
 .cyber-metric-rail { display: none; }
+/* deck.gl measures its widgets from this box, which would otherwise lie below the map and take the tooltip with it. */
+.cyber-shell .deck-widgets-root { position: absolute; inset: 0; pointer-events: none; }
 .cyber-shell .hud-map::after {
   content: "";
   position: absolute;

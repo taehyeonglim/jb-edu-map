@@ -81,7 +81,10 @@ test("원통 클릭은 학교를 선택하고 모바일에서도 전환할 수 �
   });
   const bounds = (await page.locator("#school-map").boundingBox())!;
   await page.mouse.move(bounds.x + point.x, bounds.y + point.y);
-  await expect(page.locator(".deck-tooltip")).toContainText("학생수");
+  const tooltip = page.locator(".deck-tooltip");
+  await expect(tooltip).toContainText("학생수");
+  // deck.gl measures from a box that would otherwise lie below the map.
+  await expect(tooltip).toBeInViewport({ ratio: 1 });
   await page.mouse.click(bounds.x + point.x, bounds.y + point.y);
   await expect(page.getByRole("heading", { name: "전주초등학교" })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
