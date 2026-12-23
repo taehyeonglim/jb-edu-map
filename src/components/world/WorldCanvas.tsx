@@ -10,6 +10,9 @@ import type { World, WorldView } from "./world";
 export interface WorldHandle {
   /** Draws the scene for the frame deck.gl is about to draw, so that both always show the same camera. */
   draw(viewport: MapViewport): void;
+  /** Something has still to arrive: the scene itself, or a light. */
+  readonly moving: boolean;
+  readonly canvas: HTMLCanvasElement | null;
 }
 
 const FADE_MS = 600;
@@ -29,6 +32,8 @@ export default function WorldCanvas(props: {
   reduceMotion: boolean;
   /** Whether a road map takes over from the land when zoomed in. */
   roads: boolean;
+  /** Set while a picture is taken: pixels for every pixel of the page, or null for as many as the screen has. */
+  posing: { ratio: number | null } | null;
   viewport: () => MapViewport | undefined;
   /** Makes deck.gl draw a frame now. */
   redraw: () => void;
@@ -40,35 +45,43 @@ export default function WorldCanvas(props: {
   const canvas = useRef<HTMLCanvasElement>(null);
   const world = useRef<World | null>(null);
   const paint = useRef<WorldHandle["draw"] | null>(null);
+  const moving = useRef(true);
   const latest = useRef(props);
   useLayoutEffect(() => { latest.current = props; });
-  useImperativeHandle(ref, () => ({ draw: (viewport) => paint.current?.(viewport) }), []);
+  useImperativeHandle(ref, () => ({
+    draw: (viewport) => paint.current?.(viewport),
+    get moving() { return moving.current; },
+    get canvas() { return canvas.current; },
+  }), []);
   const [shown, setShown] = useState(false);
 
   // Once per canvas: the parent gives it a new key when it has to be built differently.
   useEffect(() => {
     const element = canvas.current!, { assets, webglOnly, mobile } = latest.current;
     const pace = new Pace(window.devicePixelRatio, mobile ? 1.5 : 2);
-    let dropped = false, made: World | null = null, timer = 0, frame = 0, size = "", moving = false;
+    let dropped = false, made: World | null = null, timer = 0, frame = 0, size = "";
     let drawnAt: CSSNumberish | null = null;
     const draw = (viewport: MapViewport) => {
       if (!made) return;
-      const { roads } = latest.current, over = roads && viewport.zoom >= STREET_FROM;
+      const { roads, posing } = latest.current, over = roads && viewport.zoom >= STREET_FROM, ratio = posing?.ratio ?? pace.ratio;
       // Under the map while it carries the land; laid over it as pure light once the road map comes in.
       element.style.zIndex = over ? "1" : "";
       element.style.mixBlendMode = over ? "screen" : "";
-      const next = `${viewport.width}x${viewport.height}@${pace.ratio}`;
-      if (next !== size) { size = next; made.resize(viewport.width, viewport.height, pace.ratio); }
+      const next = `${viewport.width}x${viewport.height}@${ratio}`;
+      if (next !== size) { size = next; made.resize(viewport.width, viewport.height, ratio); }
       drawnAt = document.timeline.currentTime;
-      moving = made.render(viewport, performance.now(), roads);
-      if (moving && !frame) frame = requestAnimationFrame(step);
+      const going = made.render(viewport, performance.now(), roads);
+      moving.current = going || !paint.current;
+      if (going && !frame) frame = requestAnimationFrame(step);
     };
     const step = (now: number) => {
       frame = 0;
-      pace.frame(now);
+      // Taking a picture costs time of its own, which says nothing about the device.
+      if (latest.current.posing) pace.pause();
+      else pace.frame(now);
       // A moving camera has drawn this frame already.
       if (drawnAt !== document.timeline.currentTime) latest.current.redraw();
-      if (!moving) pace.pause();
+      if (!moving.current) pace.pause();
       else if (!frame) frame = requestAnimationFrame(step);
     };
     void (async () => {

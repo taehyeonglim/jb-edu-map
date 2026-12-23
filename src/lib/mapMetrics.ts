@@ -85,13 +85,15 @@ const SCHOOL_LABEL_VOCABULARY = INDICATORS.map((metric) => `${metric.label}${met
 export function metricSchoolLabelCharset(metric: MapMetricSpec): string {
   return Array.from(new Set(`${SCHOOL_LABEL_VOCABULARY}${schoolLabelTitle(metric)}${metric.title}${metric.unit}`)).join("");
 }
-export function metricSchoolLabel(metric: MapMetricSpec, school: School): string {
-  if (metric.kind === "region") return school.name;
+export function metricValueText(metric: MapMetricSpec, school: School): string {
   const value = metric.value(school);
-  const text = value === null || !Number.isFinite(value) ? "자료 없음"
+  return value === null || !Number.isFinite(value) ? "자료 없음"
     : metric.kind === "category" ? value > 0 ? "해당" : "해당 없음"
     : `${number(value)}${metric.unit}`;
-  return `${school.name}\n${schoolLabelTitle(metric)} ${text}`;
+}
+export function metricSchoolLabel(metric: MapMetricSpec, school: School): string {
+  if (metric.kind === "region") return school.name;
+  return `${school.name}\n${schoolLabelTitle(metric)} ${metricValueText(metric, school)}`;
 }
 
 

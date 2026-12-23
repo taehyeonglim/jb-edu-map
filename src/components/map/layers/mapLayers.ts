@@ -60,6 +60,8 @@ export interface MapLayersInput {
     raised: boolean;
   } | null;
   mobile: boolean;
+  /** Hides what other providers do not allow to be copied, while a picture of the map is taken. */
+  ownOnly: boolean;
   /** null until the label font is ready. */
   labels: LabelLayersInput | null;
   onRegionClick: (code: string, info?: PickingInfo) => void;
@@ -93,17 +95,19 @@ export function makeMapLayers(input: MapLayersInput): LayersList {
   const lineTriggers = { getLineColor: [selectedCode, compareCode, street], getLineWidth: [selectedCode, compareCode] };
   const tiles = input.basemapLayer && input.basemap !== "off" && !(world && world.zoom < TILES_FROM) ? input.basemap : null;
   const extensions = world ? STREET_FADE : PLAIN;
+  // Not dropped: the tiles are needed again right after the picture.
+  const visible = !input.ownOnly;
   return [
     // A copy each time: deck.gl cannot take back a layer object that it has dropped.
-    tiles && input.basemapLayer ? input.basemapLayer.clone({ extensions, ...(world ? { tintColor: NIGHT_TINT[tiles] } : {}) }) : null,
-    tiles && !world ? makeBasemapWashLayer(tiles) : null,
+    tiles && input.basemapLayer ? input.basemapLayer.clone({ visible, extensions, ...(world ? { tintColor: NIGHT_TINT[tiles] } : {}) }) : null,
+    tiles && !world ? makeBasemapWashLayer(tiles).clone({ visible }) : null,
     makeFlatRegionsLayer(regions, selectedCode, onRegionClick, issueModel).clone({
       ...regionLines,
       getFillColor: (f) => metric.kind === "region" || metric.regionOverlay ? fade(metric.regionColor(f.properties.code)) : [255, 255, 255, 0],
       updateTriggers: { ...lineTriggers, getFillColor: [metric, street] },
     }),
     input.densityVisible ? makeDensityLayer(schools, metric, input.mobile) : null,
-    input.buildingLayer,
+    input.buildingLayer?.clone({ visible }),
     // Borders stay readable over the buildings.
     input.buildingLayer
       ? makeFlatRegionsLayer(regions, selectedCode, onRegionClick).clone({

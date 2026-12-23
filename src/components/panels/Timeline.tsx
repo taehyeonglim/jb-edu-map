@@ -14,12 +14,12 @@ import { formatChangeSince } from "@/lib/tooltipText";
 /** Long enough to read the caption of one survey before the next one arrives. */
 const STEP_MS = 1400;
 
-/** Chooses which survey the whole screen shows, or plays through all of them. */
-export default function Timeline({ bundle }: { bundle: DataBundle }) {
+/** Chooses which survey the whole screen shows, or plays through all of them. `held`: something else needs the years to stand still. */
+export default function Timeline({ bundle, held = false }: { bundle: DataBundle; held?: boolean }) {
   const { indicatorId, regionCode } = useMapQuery();
   const { years, year, pending, fixedBecause, error, setYear, retry, prepare } = useYear();
   const [playing, setPlaying] = useState(false);
-  if (playing && (fixedBecause || error)) setPlaying(false);
+  if (playing && (held || fixedBecause || error)) setPlaying(false);
 
   const advance = useEffectEvent(() => {
     const next = years[years.indexOf(year) + 1];

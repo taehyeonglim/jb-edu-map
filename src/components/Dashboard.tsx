@@ -4,6 +4,7 @@ import { parseAsString, useQueryState } from "nuqs";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import Finder from "@/components/find/Finder";
+import SavePicture from "@/components/picture/SavePicture";
 import Story from "@/components/story/Story";
 import { worldChoice } from "@/components/world/capability";
 import IssueExplorer from "@/components/panels/IssueExplorer";
@@ -15,6 +16,7 @@ import ExploreToolbar from "@/components/panels/ExploreToolbar";
 import { SCHOOL_LEVEL_LABELS } from "@/lib/schoolVisuals";
 import { filterSchools, hasCoordinates, type SchoolFilters } from "@/lib/schools/filter";
 import MapShell from "@/components/map/MapShell";
+import type { Shoot } from "@/components/map/useShoot";
 import Footer from "@/components/panels/Footer";
 import { chartValueText } from "@/lib/schools/chart";
 import { buildMapMetric } from "@/lib/mapMetrics";
@@ -24,6 +26,8 @@ import MetricDetailCharts from "@/components/panels/MetricDetailCharts";
 import Timeline from "@/components/panels/Timeline";
 import TopBar from "@/components/panels/TopBar";
 import type { MapCommand, SceneNumber } from "@/lib/commands/mapCommand";
+import type { MapMarks } from "@/lib/legend";
+import { pictureCaption } from "@/lib/picture/caption";
 import { useMapCommand } from "@/lib/commands/useMapCommand";
 import { DataProvider, useData, useRetry } from "@/lib/data/DataProvider";
 import type { DataBundle } from "@/lib/data/types";
@@ -74,6 +78,7 @@ const ACTIONS: FindItem[] = [
   { id: "action:city", kind: "action", name: "빛의 전북", detail: "학교마다 학생 수만큼 빛나는 입체 화면", command: { scene: "city" } },
   { id: "action:flat", kind: "action", name: "평면 지도", detail: "위에서 내려다보는 화면", command: { scene: "flat" } },
 ];
+const SAVE: FindItem = { id: "action:save", kind: "action", name: "지도 저장", detail: "지금 화면을 이미지나 연도 영상으로", also: ["공유", "사진", "그림", "캡처", "다운로드", "내보내기", "동영상", "PNG"] };
 
 function DashboardInner({
   bundle,
@@ -188,6 +193,10 @@ function DashboardInner({
   const [arrival, setArrival] = useState(0);
   /** Whether the map draws a light for every student: a guess until the map is there, so that the story does not change its words. */
   const [lights, setLights] = useState(() => worldChoice() !== "off");
+  /** Whether there is a live map to take a picture of. */
+  const [live, setLive] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [shoot, setShoot] = useState<Shoot | null>(null);
   const panelButtonRef = useRef<HTMLButtonElement>(null);
   const panelReturnFocusRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
@@ -228,6 +237,9 @@ function DashboardInner({
     const absent = absentSchool(latest.schools.schools, history, highlightedSchoolId, year);
     return (absent && filterSchools([absent], { name, level, regionCode: null })[0]) || null;
   }, [mapSchools, highlightedSchoolId, history, latest, year, name, level]);
+  const captionOf = useCallback((marks: MapMarks, world: boolean) => pictureCaption({
+    bundle, indicatorId, metric: mapMetric, issue: issueModel, region: regionCode, compare: compareRegion, school: selectedSchool, level, name, marks, world,
+  }), [bundle, indicatorId, mapMetric, issueModel, regionCode, compareRegion, selectedSchool, level, name]);
   // A school of another survey is only known once the yearly file is here.
   const lookingForSchool = !history && !historyError && !bundle.schools.schools.some((s) => s.id === highlightedSchoolId);
   useEffect(() => {
@@ -555,6 +567,8 @@ function DashboardInner({
             telling={story !== null}
             arrival={arrival}
             onLights={setLights}
+            onLive={setLive}
+            shoot={shoot}
             highlightedSchoolId={highlightedSchoolId}
             selectedSchool={selectedSchool}
             onHighlightSchool={selectSchool}
@@ -578,14 +592,14 @@ function DashboardInner({
               history={history}
               lights={lights}
               waiting={pendingYear !== null}
-              busy={finding}
+              busy={finding || saving}
               run={run}
               onScene={setStory}
               onCurtain={() => setArrival((n) => n + 1)}
               onFind={() => setFinding(true)}
               onClose={() => setStory(null)}
             />
-          ) : <Timeline bundle={bundle} />}
+          ) : <Timeline bundle={bundle} held={saving} />}
           {!story && metricPending && (
             <div
               role="status"
@@ -603,7 +617,7 @@ function DashboardInner({
               )}
             </div>
           )}
-          {!story && <button
+          {!story && <div className="cyber-corner" data-map-obstacle="explore"><button
             ref={panelButtonRef}
             type="button"
             onClick={(event) => {
@@ -611,12 +625,16 @@ function DashboardInner({
               setPanelOpen(window.matchMedia("(max-width: 1023px)").matches);
               setCollapsed(false);
             }}
-            data-map-obstacle="explore"
             className="cyber-explore-button cyber-frame min-h-11 px-3 text-sm font-medium"
             aria-expanded={panelOpen || !collapsed}
           >
             학교·통계
-          </button>}
+          </button>
+          {live && !metricPending && (
+            <button type="button" className="cyber-explore-button cyber-frame min-h-11 px-3 text-sm font-medium" aria-label="지도 저장" onClick={() => setSaving(true)}>
+              저장
+            </button>
+          )}</div>}
           {!story && !panelOpen && !selectedSchool && <button type="button" className="cyber-analysis-peek cyber-frame lg:hidden" data-map-obstacle="analysis-peek" aria-label="분석 펼치기" onClick={() => { setCollapsed(false); setPanelOpen(true); }}>
             <strong className="min-w-0 truncate text-sm">{metricPending ? "자료 불러오는 중…" : mapMetric.summary}</strong>
             <span className="shrink-0 text-xs text-accent-text">분석 펼치기 ↑</span>
@@ -659,10 +677,14 @@ function DashboardInner({
         onOpenChange={setFinding}
         latest={latest}
         history={history}
-        actions={ACTIONS}
+        actions={live && !metricPending ? [...ACTIONS, SAVE] : ACTIONS}
         yearly={!fixedBecause}
-        onChoose={({ kind, command }) => { if (command) run(command, { analysis: kind === "indicator" || kind === "issue" }); }}
+        onChoose={(item) => {
+          if (item.id === SAVE.id) setSaving(true);
+          else if (item.command) run(item.command, { analysis: item.kind === "indicator" || item.kind === "issue" });
+        }}
       />
+      <SavePicture open={saving} onOpenChange={setSaving} onShoot={setShoot} captionOf={captionOf} />
     </div>
   );
 }

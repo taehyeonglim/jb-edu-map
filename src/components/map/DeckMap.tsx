@@ -17,6 +17,7 @@ import type { RegionCode } from "@/lib/geo/regions";
 import { useYear } from "@/lib/history/YearProvider";
 import { indicatorById } from "@/lib/indicators/registry";
 import type { EducationIssuesFile, IssueMapModel } from "@/lib/issues/types";
+import { marksOf } from "@/lib/legend";
 import { buildMapMetric, metricSchoolLabel, metricSchoolLabelCharset, type MapMetricSpec } from "@/lib/mapMetrics";
 import { ACTIVE_PROFILE } from "@/lib/profiles";
 import { chartHeight, schoolChartMetric } from "@/lib/schools/chart";
@@ -46,6 +47,7 @@ import { useRegionTexts } from "./useRegionTexts";
 import { useRenderSignals } from "./useRenderSignals";
 import { useScene } from "./useScene";
 import { useSchoolPicking } from "./useSchoolPicking";
+import { useShoot, type Shoot } from "./useShoot";
 import { SCHOOL_LABEL_MIN_ZOOM, useVisibleLabels } from "./useVisibleLabels";
 
 /** No "기준일" and no date here: both belong to the statistics, not to the tiles below them. */
@@ -94,6 +96,9 @@ export interface DeckMapProps {
   arrival?: number;
   /** Tells whether this map draws one light per student. */
   onLights?: (lights: boolean) => void;
+  /** Tells whether there is a live map, which can be asked for a picture. */
+  onLive?: (live: boolean) => void;
+  shoot?: Shoot | null;
   statisticsVisible?: boolean;
   interactionBlocked?: boolean;
   indicatorId: string;
@@ -127,6 +132,8 @@ export default function DeckMap({
   telling = false,
   arrival = 0,
   onLights,
+  onLive,
+  shoot = null,
   statisticsVisible = false,
   interactionBlocked = false,
   issueModel = null,
@@ -152,6 +159,11 @@ export default function DeckMap({
     onLights?.(able);
     return () => onLights?.(false);
   }, [onLights, able]);
+  const live = !gpu.contextLost;
+  useEffect(() => {
+    onLive?.(live);
+    return () => onLive?.(false);
+  }, [onLive, live]);
   const look: Look = world.on ? "world" : scene;
 
   // ---- what is measured
@@ -297,10 +309,19 @@ export default function DeckMap({
     [world.on, worldZoom, world.backend, raised],
   );
 
+  // ---- pictures
+  const posing = shoot !== null;
+  const handOver = useShoot({
+    shoot, deckRef, worldRef,
+    marks: marksOf({ metric, raised, density: densityVisible, columns: columnsVisible }),
+    ready: fontReady && (!world.on || world.backend !== null),
+  });
+  const onRendered = useCallback(() => { onAfterRender(); handOver(); }, [onAfterRender, handOver]);
+
   const layers = useMemo(() => makeMapLayers({
     indicatorId, metric, regions: bundle.regions, selectedCode, compareCode,
     schools: positionedSchools, highlightedSchoolId, issueModel, schoolFacts, emphasizeZero,
-    basemap: settings.basemap, basemapLayer: settings.basemapLayer, buildingLayer: buildings.layer,
+    basemap: settings.basemap, basemapLayer: settings.basemapLayer, buildingLayer: buildings.layer, ownOnly: posing,
     emd: settings.emdEnabled && selectedCode ? emd : null,
     densityVisible, columnsVisible, pointsVisible, sizedPoints: schoolChart === "auto", heightOfSchool, world: worldLayers, mobile,
     labels: fontReady ? {
@@ -311,7 +332,7 @@ export default function DeckMap({
   }), [
     indicatorId, metric, bundle.regions, selectedCode, compareCode,
     positionedSchools, highlightedSchoolId, issueModel, schoolFacts, emphasizeZero,
-    settings.basemap, settings.basemapLayer, buildings.layer, settings.emdEnabled, emd,
+    settings.basemap, settings.basemapLayer, buildings.layer, posing, settings.emdEnabled, emd,
     densityVisible, columnsVisible, pointsVisible, schoolChart, heightOfSchool, worldLayers, mobile,
     fontReady, visibleLabels, schoolLabelsVisible, texts.labelText, schoolText, texts.priorityOf, fontFamily, characterSet,
     selectRegion, selectSchool,
@@ -358,7 +379,8 @@ export default function DeckMap({
           webglOnly={world.webglOnly}
           mobile={mobile}
           reduceMotion={reduceMotion}
-          roads={settings.basemap !== "off"}
+          roads={settings.basemap !== "off" && !posing}
+          posing={shoot}
           viewport={currentViewport}
           redraw={redraw}
           onReady={world.onReady}
@@ -377,13 +399,13 @@ export default function DeckMap({
           getTooltip={getTooltip}
           getCursor={getCursor}
           onBeforeRender={onBeforeRender}
-          onAfterRender={onAfterRender}
+          onAfterRender={onRendered}
           onClick={onDeckClick}
           onViewStateChange={onViewStateChange}
           onDeviceInitialized={gpu.onDeviceInitialized}
           onError={gpu.onError}
           // An absolute multiplier, not relative to the screen's own: the cap never supersamples.
-          useDevicePixels={Math.min(window.devicePixelRatio || 1, mobile ? 1 : 1.5)}
+          useDevicePixels={shoot?.ratio ?? Math.min(window.devicePixelRatio || 1, mobile ? 1 : 1.5)}
         />
       )}
       {selectedSchool && labelViewport && !telling && !(settingsOpen && labelViewport.width < 1024) && (

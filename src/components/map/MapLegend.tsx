@@ -1,4 +1,5 @@
 import MetricLegend from "@/components/panels/MetricLegend";
+import { lightsLegend, marksOf } from "@/lib/legend";
 import { metricRadius, metricReferenceValues, type MapMetricSpec } from "@/lib/mapMetrics";
 import { ACTIVE_PROFILE } from "@/lib/profiles";
 import { chartHeight, chartValueText, type SchoolChartMetric } from "@/lib/schools/chart";
@@ -32,17 +33,14 @@ export default function MapLegend({ metric, raised, turnover, scene, schoolChart
     : schoolChart === "auto" && !density && (metric.kind === "density" || metric.proportional)
       ? metricReferenceValues(metric.maximum).map((value) => ({ value, size: metricRadius(value, metric.maximum) }))
       : undefined;
-  const light = raised === "lights" && metric.light ? { label: `빛 하나 = ${metric.light.person} 1명`, color: metric.light.color } : null;
-  // With one colour for everyone, classes of values would describe nothing on the map.
-  const legend = light?.color
-    ? [{ label: light.label, color: light.color }, ...metric.legend.filter(({ label }) => label === "0" || label === "자료 없음")]
-    : metric.legend;
+  const lights = raised === "lights" ? lightsLegend(metric) : null;
+  const legend = lights?.items ?? metric.legend;
   return (
     <MetricLegend
       metric={legend === metric.legend ? metric : { ...metric, legend }}
       density={density}
-      markText={light && !light.color ? light.label : undefined}
-      mode={raised ?? (density ? "density" : columnsVisible ? "columns" : metric.kind === "region" ? "region" : "points")}
+      markText={(legend === metric.legend && lights?.label) || undefined}
+      mode={marksOf({ metric, raised, density, columns: columnsVisible })}
       contextualSchools={metric.kind === "region" && contextSchools}
       sizeSamples={sizeSamples}
       schoolSelected={schoolSelected}

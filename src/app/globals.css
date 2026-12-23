@@ -81,7 +81,7 @@
 .cyber-explorer :where([aria-current="true"]) { border-left-color: var(--color-accent); background: var(--color-accent-soft); }
 .cyber-explorer :where([role="tabpanel"]) { background: linear-gradient(145deg,rgba(67,207,224,.03),transparent 50%); }
 .cyber-explorer-backdrop { position: absolute; inset: 0; z-index: 45; background: rgba(0,8,16,.55); }
-.cyber-explore-button { position: absolute; left: 12px; top: var(--map-top); z-index: 25; }
+.cyber-corner { position: absolute; left: 12px; top: var(--map-top); z-index: 25; display: flex; gap: 6px; }
 /* A phone stacks three bars at the bottom: the legend (12px), the years (72px) and the summary (132px). */
 .cyber-analysis-peek { position: absolute; left: 64px; right: 12px; bottom: 132px; z-index: 25; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-inline: 12px; text-align: left; }
 
@@ -148,6 +148,32 @@
 .cyber-finder-none { padding: 24px 12px; color: var(--color-ink-muted); line-height: 1.7; word-break: keep-all; }
 .cyber-finder-none strong { display: block; color: var(--color-ink); }
 .cyber-finder footer { display: flex; flex: none; flex-wrap: wrap; justify-content: space-between; gap: 2px 16px; padding: 8px 16px; border-top: 1px solid var(--color-line); color: var(--color-ink-muted); font-size: 11px; }
+
+/* 지도 저장. The picture is the main thing in it. */
+.cyber-save { width: min(780px, calc(100vw - 16px)); max-width: none; max-height: calc(100dvh - 16px); margin: auto; padding: 0; overflow: hidden auto; border: 1px solid var(--color-line); border-radius: 6px; color: var(--color-ink); background: var(--color-paper); box-shadow: 0 24px 80px rgba(0,0,0,.65); font-size: 13px; word-break: keep-all; }
+.cyber-save::backdrop { background: rgba(2,8,15,.72); }
+.cyber-save[open], .cyber-save[open]::backdrop { animation: cyber-panel-in var(--control-duration, 0ms) ease-out; }
+.cyber-save-head { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 2px 16px; }
+.cyber-save-head h2 { font-size: 15px; font-weight: 700; }
+.cyber-save .cyber-save-head button { width: 44px; height: 44px; color: var(--color-ink-muted); }
+.cyber-save-stage { display: grid; place-items: center; margin-inline: 16px; }
+/* As large as the picture will be, so that nothing moves when it arrives. */
+.cyber-save-stage[data-empty="true"] { aspect-ratio: 100vw / 100vh; max-height: min(60dvh, 560px); background: rgba(67,207,224,.04); }
+.cyber-save-stage > * { display: block; max-width: 100%; max-height: min(60dvh, 560px); outline: 1px solid var(--color-line); }
+.cyber-save-facts { display: flex; justify-content: space-between; gap: 12px; min-height: 34px; padding: 8px 16px 0; color: var(--color-ink-muted); font-size: 11px; }
+.cyber-save-facts [role="status"] { color: var(--color-accent-text); }
+.cyber-save-problem { padding: 4px 16px 8px; color: var(--color-warning-text); line-height: 1.6; }
+.cyber-save-actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 16px 0; }
+.cyber-save .cyber-save-actions button { flex: 1 1 150px; min-height: 44px; border: 1px solid var(--color-line); font-size: 14px; font-weight: 600; }
+.cyber-save .cyber-save-actions button[data-main="true"] { border-color: var(--color-accent); background: var(--color-accent-soft); }
+.cyber-save .cyber-save-actions button:disabled { opacity: .45; cursor: default; }
+.cyber-save-hint { padding: 10px 16px 16px; color: var(--color-ink-muted); font-size: 11px; line-height: 1.7; }
+/* While a film is made the map is all there is to see, and this strip says how to stop. */
+.cyber-save[data-filming="true"] { width: fit-content; margin-bottom: 16px; border-color: var(--color-accent); box-shadow: none; }
+.cyber-save[data-filming="true"]::backdrop { background: none; }
+.cyber-save-filming { display: flex; align-items: center; gap: 16px; padding: 6px 6px 6px 16px; }
+.cyber-save-filming p::before { content: ""; display: inline-block; width: 9px; height: 9px; margin-right: 10px; border-radius: 50%; background: var(--color-warning); }
+.cyber-save .cyber-save-filming button { min-height: 44px; padding-inline: 16px; border: 1px solid var(--color-line); }
 
 /* 이야기. The map keeps the whole screen; the words stand beside it, or below it on a phone. */
 .cyber-story-button { position: absolute; top: 4px; right: 140px; display: flex; align-items: center; justify-content: center; gap: 6px; padding-inline: 10px; border: 1px solid var(--color-line); color: var(--color-ink-muted); background: var(--color-paper); font-size: 13px; white-space: nowrap; }
