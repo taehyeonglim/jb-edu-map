@@ -9,7 +9,7 @@ import { readBasemapPref, writeBasemapPref, type BasemapMode } from "./basemapPr
 import { readEmdPref, writeEmdPref } from "./emdPref";
 import { makeBasemapLayer } from "./layers/basemapLayer";
 import type { MapOverlayItem } from "./MapOverlay";
-import type { Scene } from "./scene";
+import { SCENE_NAMES, type Scene } from "./scene";
 
 export type SchoolChart = "auto" | "columns" | "dots";
 
@@ -68,8 +68,8 @@ export function useMapSettings({ scene, setScene, sceneChoice, regionMetric }: {
       label: "지도 표현",
       value: scene,
       options: [
-        { value: "city", label: "입체 현황판" },
-        { value: "flat", label: "평면" },
+        { value: "city", label: SCENE_NAMES.city },
+        { value: "flat", label: SCENE_NAMES.flat },
       ],
       onChange: (value) => setScene(value as Scene),
     });

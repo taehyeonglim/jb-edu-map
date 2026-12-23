@@ -18,6 +18,7 @@ import ExploreToolbar from "@/components/panels/ExploreToolbar";
 import { SCHOOL_LEVEL_LABELS } from "@/lib/schoolVisuals";
 import { filterSchools, hasCoordinates, type SchoolFilters } from "@/lib/schools/filter";
 import MapShell from "@/components/map/MapShell";
+import { SCENE_NAMES } from "@/components/map/scene";
 import type { Shoot } from "@/components/map/useShoot";
 import Footer from "@/components/panels/Footer";
 import { chartValueText } from "@/lib/schools/chart";
@@ -77,8 +78,8 @@ function DataErrorMessage({ error }: { error: string }) {
 const ACTIONS: FindItem[] = [
   { id: "action:story", kind: "action", name: "이야기로 보기", detail: "지도가 차례로 보여주는 여섯 장면", command: { story: 1 } },
   { id: "action:province", kind: "action", name: "전북 전체 보기", detail: "처음 자리로", command: { region: null, school: null } },
-  { id: "action:city", kind: "action", name: "빛의 전북", detail: "학교마다 학생 수만큼 빛나는 입체 화면", command: { scene: "city" } },
-  { id: "action:flat", kind: "action", name: "평면 지도", detail: "위에서 내려다보는 화면", command: { scene: "flat" } },
+  { id: "action:city", kind: "action", name: SCENE_NAMES.city, detail: "학교마다 학생 수만큼 빛나는 화면", also: ["빛", "3D", "기둥"], command: { scene: "city" } },
+  { id: "action:flat", kind: "action", name: SCENE_NAMES.flat, detail: "위에서 내려다보는 화면", also: ["2D"], command: { scene: "flat" } },
 ];
 const SAVE: FindItem = { id: "action:save", kind: "action", name: "지도 저장", detail: "지금 화면을 이미지나 연도 영상으로", also: ["공유", "사진", "그림", "캡처", "다운로드", "내보내기", "동영상", "PNG"] };
 const ASK: FindItem = { id: "action:ask", kind: "action", name: "지도에게 묻기", detail: "자료를 찾아 문장으로 답합니다", also: ["질문", "물어보기", "대화", "AI", "인공지능", "클로드"] };

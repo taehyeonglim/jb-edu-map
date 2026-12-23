@@ -37,6 +37,14 @@ it("goes to a school found by its first consonants, in one step of the history",
   expect(screen.queryByRole("dialog", { name: "찾기" })).toBeNull();
 });
 
+it("offers the two views under the names they have in the settings of the map", async () => {
+  await openDashboard("");
+  const lines = await find("지도");
+  await waitFor(() => expect(lines().map((line) => line.textContent)).toEqual(expect.arrayContaining([
+    expect.stringMatching(/^입체 지도/), expect.stringMatching(/^평면 지도/),
+  ])));
+});
+
 it("takes the conditions away that would hide the school", async () => {
   const { address, updates } = await openDashboard("?region=52130&q=군산&schoolLevel=mid&indicator=teachers_total");
   await choose("전주초등", /^전주초등학교/);

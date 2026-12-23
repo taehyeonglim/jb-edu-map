@@ -1,4 +1,6 @@
 export type Scene = "city" | "flat";
+/** What the two views are called wherever one can choose between them. */
+export const SCENE_NAMES: Record<Scene, string> = { city: "입체 지도", flat: "평면 지도" };
 export const SCENE_PREF_KEY = "jb-edu-map:scene:v1";
 export function readScenePref(): Scene {
   try { return localStorage.getItem(SCENE_PREF_KEY) === "flat" ? "flat" : "city"; } catch { return "city"; }

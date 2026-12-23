@@ -4,7 +4,7 @@ import { metricRadius, metricReferenceValues, type MapMetricSpec } from "@/lib/m
 import { ACTIVE_PROFILE } from "@/lib/profiles";
 import { chartHeight, chartValueText, type SchoolChartMetric } from "@/lib/schools/chart";
 import type { Turnover } from "@/components/world/useTurnover";
-import type { Scene } from "./scene";
+import { SCENE_NAMES, type Scene } from "./scene";
 import type { SchoolChart } from "./useMapSettings";
 
 /** Describes the marks that are really on the map: lights, a density field, dots, columns or 시군 areas. */
@@ -56,7 +56,7 @@ export default function MapLegend({ metric, raised, turnover, scene, schoolChart
       {(schoolChart === "columns" || (raised === "pillars" && chartMetric?.heightMode)) && (
         <div data-testid="school-chart-legend" className="max-w-full rounded border border-line bg-surface/95 px-3 py-2 text-xs text-ink-muted">
           {scene === "flat" ? (
-            "원통 높이는 입체 현황판에서 표시됩니다"
+            `원통 높이는 ${SCENE_NAMES.city}에서 표시됩니다`
           ) : chartMetric ? (
             <>
               <p className="font-semibold text-ink">{raised ? "기둥" : "원통"} 높이 · {chartMetric.label}</p>

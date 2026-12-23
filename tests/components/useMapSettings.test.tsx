@@ -35,6 +35,12 @@ describe("useMapSettings", () => {
     expect(now().roads).toBe(true);
   });
 
+  it("names the two views as the finder does", async () => {
+    const { now } = await settings();
+    const views = now().items.find((item) => item.id === "scene")!;
+    expect(views.kind === "segmented" && views.options.map(({ label }) => label)).toEqual(["입체 지도", "평면 지도"]);
+  });
+
   it("does not count on it when it is switched off", async () => {
     const { now } = await settings();
     const basemap = now().items.find((item) => item.id === "basemap")!;

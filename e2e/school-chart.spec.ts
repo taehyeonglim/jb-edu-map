@@ -55,7 +55,7 @@ test("지역 전용 지표는 학교 위치를 별도 표시하고 평면·교�
   await page.goto("/?schoolChart=columns&scene=flat");
   await openPanel(page);
   await openMapSettings(page);
-  await expect(page.getByTestId("school-chart-legend")).toContainText("입체 현황판에서 표시");
+  await expect(page.getByTestId("school-chart-legend")).toContainText("입체 지도에서 표시");
   expect(await columns(page)).toHaveLength(0);
   await page.goto("/?schoolChart=columns&scene=city&view=issues&issue=special-education&issueMetric=special-students");
   await openPanel(page);
