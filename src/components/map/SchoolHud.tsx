@@ -1,12 +1,14 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
+import Link from "next/link";
 import type { WebMercatorViewport } from "@deck.gl/core";
 import type { MapMetricSpec } from "@/lib/mapMetrics";
 import type { School } from "@/lib/schools/types";
 import { chartValueText } from "@/lib/schools/chart";
 import { regionName, type RegionCode } from "@/lib/geo/regions";
 import { SCHOOL_LEVEL_LABELS } from "@/lib/schoolVisuals";
+import { schoolPath } from "@/lib/sheet/paths";
 import SchoolYears from "@/components/panels/SchoolYears";
 import { pillarOnScreen } from "@/components/world/scale";
 import { placeSchoolHud, type HudRect } from "./useHudLayout";
@@ -104,7 +106,10 @@ export default function SchoolHud({
             <span> · 확인 {school.locationSource.verifiedAt}</span>
           </div>
         )}
-        {onStatistics && <button type="button" onClick={() => onStatistics(school.regionCode as RegionCode)} className="mt-2 block min-h-9 text-xs font-semibold text-accent underline underline-offset-2">해당 시군 통계 보기</button>}
+        <div className="mt-2 flex flex-wrap gap-x-4 text-xs font-semibold text-accent">
+          <Link href={schoolPath(school.id)} prefetch={false} className="flex min-h-11 items-center underline underline-offset-2 lg:min-h-9">페이지로 보기</Link>
+          {onStatistics && <button type="button" onClick={() => onStatistics(school.regionCode as RegionCode)} className="min-h-9 text-xs underline underline-offset-2">해당 시군 통계 보기</button>}
+        </div>
         </div>
       </section>
     </div>

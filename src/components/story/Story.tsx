@@ -3,11 +3,12 @@
 import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { prepareFinder } from "@/components/find/Finder";
-import GradeBars, { gradeRows } from "@/components/panels/GradeBars";
+import GradeBars from "@/components/panels/GradeBars";
 import { ARRIVE_MS, CHANGE_MS, soft } from "@/components/world/scale";
 import type { SceneNumber } from "@/lib/commands/mapCommand";
 import type { RunCommand } from "@/lib/commands/useMapCommand";
 import type { DataBundle } from "@/lib/data/types";
+import { gradeRows } from "@/lib/history/grades";
 import type { SchoolHistoryFile } from "@/lib/history/types";
 import { useGrades } from "@/lib/history/useGrades";
 import { ACTIVE_PROFILE } from "@/lib/profiles";

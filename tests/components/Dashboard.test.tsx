@@ -107,3 +107,14 @@ it("still forgets a school that does not exist", async () => {
   await waitFor(() => expect(address().get("school")).toBeNull());
   expect(screen.queryByRole("region", { name: "선택한 학교" })).toBeNull();
 });
+
+it("leads from a school to the page about it", async () => {
+  await open("?region=52140&school=kedi:450061771");
+  const card = await screen.findByRole("region", { name: "선택한 학교" });
+  expect(within(card).getByRole("link", { name: "페이지로 보기" })).toHaveAttribute("href", "/school/kedi-450061771");
+});
+
+it("leads from the numbers of a 시군 to the page about it", async () => {
+  await open("?region=52110&view=statistics");
+  expect(await within(panel()).findByRole("link", { name: "페이지로 보기" })).toHaveAttribute("href", "/region/52110");
+});

@@ -6,7 +6,7 @@ import type { SchoolHistoryFile } from "../history/types";
 import { GROUP_LABELS } from "../indicators/groups";
 import { INDICATORS } from "../indicators/registry";
 import { METRIC_LABELS, PUBLISHED_ISSUES } from "../issues/registry";
-import type { SchoolLevel } from "../indicators/types";
+import { SCHOOL_LEVEL_NAMES } from "../schoolVisuals";
 import { displayLabel, valueMap } from "../stats";
 
 export type FindKind = "region" | "school" | "indicator" | "issue" | "year" | "action";
@@ -23,8 +23,6 @@ export interface FindItem {
   aside?: string;
   command?: MapCommand;
 }
-
-const LEVELS: Record<SchoolLevel, string> = { elem: "초등학교", mid: "중학교", high: "고등학교", special: "특수학교" };
 
 /** How people shorten the names of schools, where that is not simply the start of the name. */
 const SHORTER: [RegExp, string][] = [
@@ -63,13 +61,13 @@ export function findItems({ schools, indicators, series, manifest }: DataBundle,
     // Equally good names: the larger school first.
     ...[...schools.schools].sort((a, b) => (b.students ?? 0) - (a.students ?? 0)).map((school): FindItem => ({
       id: `school:${school.id}`, kind: "school", name: school.name,
-      detail: [regionName(school.regionCode), LEVELS[school.level], ...former(school.id).map((name) => `옛 이름 ${name}`)].join(" · "),
+      detail: [regionName(school.regionCode), SCHOOL_LEVEL_NAMES[school.level], ...former(school.id).map((name) => `옛 이름 ${name}`)].join(" · "),
       also: [...shortNames(school.name), ...former(school.id)],
       aside: people(school.students), command: { school: school.id },
     })),
     ...(history?.closed ?? []).map((school): FindItem => ({
       id: `school:${school.id}`, kind: "school", name: school.name,
-      detail: `${regionName(school.regionCode)} · ${LEVELS[school.level]} · ${school.closedIn}년 조사부터 폐교`,
+      detail: `${regionName(school.regionCode)} · ${SCHOOL_LEVEL_NAMES[school.level]} · ${school.closedIn}년 조사부터 폐교`,
       aside: "폐교", command: { school: school.id },
     })),
     ...INDICATORS.map((def): FindItem =>

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 
 import TimeSeriesChart from "@/components/ui/TimeSeriesChart";
 import RegionComparison from "./RegionComparison";
@@ -18,6 +19,7 @@ import { indicatorById, INDICATORS } from "@/lib/indicators/registry";
 import type { IndicatorGroup, SchoolLevel } from "@/lib/indicators/types";
 import { SCHOOL_LEVEL_LABELS, SCHOOL_LEVEL_ORDER } from "@/lib/schoolVisuals";
 import type { School } from "@/lib/schools/types";
+import { regionPath } from "@/lib/sheet/paths";
 import { displayLabel, rank, referenceDateLabel, shareOfProvince, trend, valueMap, vsProvince } from "@/lib/stats";
 import { useMapQuery } from "@/lib/state/urlState";
 import { formatDelta, formatShare, formatWithUnit } from "@/lib/tooltipText";
@@ -163,7 +165,10 @@ export default function RegionPanel({ bundle, highlightedSchoolId, onHighlightSc
   return (
     <div className="text-ink">
       <div className="mb-3 flex items-start justify-between gap-2">
-        <h2 className="text-lg font-semibold">{regionName(regionCode)}</h2>
+        <div>
+          <h2 className="text-lg font-semibold">{regionName(regionCode)}</h2>
+          <Link href={regionPath(regionCode)} prefetch={false} className="inline-flex min-h-9 items-center text-xs font-semibold text-accent-text underline underline-offset-4">페이지로 보기</Link>
+        </div>
         <button
           type="button"
           aria-label="선택 해제"

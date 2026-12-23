@@ -1,11 +1,12 @@
 "use client";
 
 import { PROVINCE_CODE, regionName, type RegionCode } from "@/lib/geo/regions";
+import { gradeRows } from "@/lib/history/grades";
 import { useGrades } from "@/lib/history/useGrades";
 import { useYear } from "@/lib/history/YearProvider";
 import { ACTIVE_PROFILE } from "@/lib/profiles";
 
-import GradeBars, { change, count, gradeRows } from "./GradeBars";
+import GradeBars, { change, count } from "./GradeBars";
 
 /** How many pupils each grade has, on the survey that is on screen. */
 export default function GradePyramid({ region }: { region: RegionCode | null }) {

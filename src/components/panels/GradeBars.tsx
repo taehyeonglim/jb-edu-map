@@ -1,40 +1,13 @@
-import { PROVINCE_CODE, type RegionCode } from "@/lib/geo/regions";
-import type { GradesFile } from "@/lib/history/types";
+import type { GradePyramidRows } from "@/lib/history/grades";
 
-/** Oldest pupils on top, the way a population pyramid is read. */
-const LEVELS = [["high", "고", 3], ["mid", "중", 3], ["elem", "초", 6]] as const;
 export const count = (value: number) => value.toLocaleString("ko-KR");
 export const change = (from: number, to: number) => {
   const percent = ((to - from) / from) * 100;
   return `${percent < 0 ? "−" : "+"}${Math.abs(percent).toFixed(1)}%`;
 };
 
-export interface GradeRow {
-  name: string;
-  startsLevel: boolean;
-  now: number;
-  /** The same grade in the first survey; null where that is the one shown. */
-  then: number | null;
-}
-
-/** Every grade of one survey, or null for a survey that the file does not have. */
-export function gradeRows(file: GradesFile, region: RegionCode | null, year: number): { rows: GradeRow[]; max: number; first: number } | null {
-  const index = file.years.indexOf(year);
-  if (index < 0) return null;
-  const grades = file.regions[region ?? PROVINCE_CODE];
-  return {
-    first: file.years[0],
-    // One scale for every survey, so a grade that shrinks also looks smaller while the years play.
-    max: Math.max(1, ...Object.values(grades).flat(2)),
-    rows: LEVELS.flatMap(([level, short, last]) => Array.from({ length: last }, (_, step) => {
-      const grade = last - step;
-      return { name: `${short}${grade}`, startsLevel: step === 0, now: grades[level][index][grade - 1], then: index > 0 ? grades[level][0][grade - 1] : null };
-    })),
-  };
-}
-
 /** One bar per grade, with a mark where the same grade stood in the first survey. */
-export default function GradeBars({ rows, max, first, year }: { rows: GradeRow[]; max: number; first: number; year: number }) {
+export default function GradeBars({ rows, max, first, year }: GradePyramidRows & { year: number }) {
   return <>
     {year !== first && <p className="mt-2 flex gap-4 text-xs text-ink-muted" aria-hidden="true">
       <span className="flex items-center gap-1.5"><span className="h-2.5 w-4 rounded-r-[3px] bg-accent" />{year}년</span>

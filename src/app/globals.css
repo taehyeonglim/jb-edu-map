@@ -353,13 +353,18 @@
 
 html,
 body {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+
+/* Only the map fills the window. Pages about a school or a 시군 scroll like any other. */
+html:has(.cyber-shell),
+body:has(.cyber-shell) {
   height: 100%;
   overflow: hidden;
   /* 트랙패드 두 손가락 가로 스와이프가 브라우저 뒤로/앞으로 가기로 새지 않게
      (지도 위 제스처 보호, 2026-09-21). 모바일 pull-to-refresh 도 함께 꺼진다. */
   overscroll-behavior: none;
-  background: var(--color-paper);
-  color: var(--color-ink);
 }
 
 body {

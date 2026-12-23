@@ -10,6 +10,7 @@ import { indicatorById } from "../indicators/registry";
 import type { IssueMapModel } from "../issues/types";
 import { lightsLegend, type LegendItem, type MapMarks } from "../legend";
 import { METRIC_RAMP, metricValueText, type MapMetricSpec } from "../mapMetrics";
+import { SCHOOL_LEVEL_NAMES } from "../schoolVisuals";
 import type { School } from "../schools/types";
 import { SITE_TITLE } from "../site";
 import { valueMap } from "../stats";
@@ -46,7 +47,6 @@ export interface PictureOf {
   world: boolean;
 }
 
-const LEVELS: Record<School["level"], string> = { elem: "초등학교", mid: "중학교", high: "고등학교", special: "특수학교" };
 const SCHOOL_PLACES = "한국교육시설안전원";
 const BORDERS = "통계청 SGIS(vuski/admdongkor)";
 const TERRAIN = "Mapzen Terrain Tiles(USGS·NOAA) 가공";
@@ -78,7 +78,7 @@ export function pictureCaption({ bundle, indicatorId, metric, issue = null, regi
   };
   // A metric of whole 시군 has nothing to say about one school.
   const one = metric.kind === "region" ? null : school;
-  const shown = [level === "all" ? "" : LEVELS[level], name.trim() && `이름에 ‘${name.trim()}’`].filter(Boolean);
+  const shown = [level === "all" ? "" : SCHOOL_LEVEL_NAMES[level], name.trim() && `이름에 ‘${name.trim()}’`].filter(Boolean);
   const from = issue ? [...new Set(issue.sources.map((source) => source.name))] : [file.source.name];
 
   return {
