@@ -58,6 +58,8 @@ export interface MapLayersInput {
     ready: boolean;
     /** Schools are lights or pillars, so their dots only mark the foot. */
     raised: boolean;
+    /** Whether a road map takes over from the land when zoomed in. */
+    roads: boolean;
   } | null;
   mobile: boolean;
   /** Hides what other providers do not allow to be copied, while a picture of the map is taken. */
@@ -85,8 +87,8 @@ const PLAIN: ZoomFade[] = [], STREET_FADE = [new ZoomFade({ from: STREET_FROM, t
 /** Everything deck.gl draws, bottom to top. */
 export function makeMapLayers(input: MapLayersInput): LayersList {
   const { metric, regions, selectedCode, compareCode, schools, highlightedSchoolId, issueModel, schoolFacts, world, onRegionClick, onSchoolClick } = input;
-  // The land has its own borders and colours. In eight steps: every step rebuilds the outlines.
-  const street = world?.ready ? Math.round(ramp(STREET_FROM, STREET_TO, world.zoom) * 8) / 8 : 1;
+  // The land has its own borders and colours, until a road map covers it. In eight steps: every step rebuilds the outlines.
+  const street = !world?.ready ? 1 : world.roads ? Math.round(ramp(STREET_FROM, STREET_TO, world.zoom) * 8) / 8 : 0;
   const fade = ([r, g, b, a]: MetricColor): MetricColor => [r, g, b, Math.round(a * street)];
   const regionLines = {
     getLineColor: (f: { properties: { code: string } }) => fade(f.properties.code === selectedCode ? SELECTED_LINE : f.properties.code === compareCode ? COMPARE_LINE : PLAIN_LINE),

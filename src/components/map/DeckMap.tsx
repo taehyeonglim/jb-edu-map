@@ -304,13 +304,13 @@ export default function DeckMap({
   const emd = useEmdBoundaries(selectedCode, settings.emdEnabled);
   // Constant without the scene, so the plain map rebuilds its layers no more often than it has to.
   const worldZoom = world.on ? zoom : 0;
+  const posing = shoot !== null, roads = settings.basemap !== "off" && !posing;
   const worldLayers = useMemo(
-    () => (world.on ? { zoom: worldZoom, ready: world.backend !== null, raised: raised !== null } : null),
-    [world.on, worldZoom, world.backend, raised],
+    () => (world.on ? { zoom: worldZoom, ready: world.backend !== null, raised: raised !== null, roads } : null),
+    [world.on, worldZoom, world.backend, raised, roads],
   );
 
   // ---- pictures
-  const posing = shoot !== null;
   const handOver = useShoot({
     shoot, deckRef, worldRef,
     marks: marksOf({ metric, raised, density: densityVisible, columns: columnsVisible }),
@@ -379,7 +379,7 @@ export default function DeckMap({
           webglOnly={world.webglOnly}
           mobile={mobile}
           reduceMotion={reduceMotion}
-          roads={settings.basemap !== "off" && !posing}
+          roads={roads}
           posing={shoot}
           viewport={currentViewport}
           redraw={redraw}
