@@ -109,7 +109,9 @@ const CHANGES = /(?<![오하])늘|증가|불어|상승|올랐|오른|줄|감소|
 /** "늘어난 시군은 없고" */
 const NONE = /(?:늘어난|증가한|줄어든|감소한)[^.,]*?[없않]/g;
 
-const ROUGH = /절반|반토막|과반|분의|수[십백천만]/, RELATIVE = /올해|금년|작년|지난해|재작년|내년/;
+/** Not "대부분의", and not "학생 수만 보면", which looks at the number alone. */
+const ROUGH = /절반|반토막|과반|(?:\d+|[일이삼사오육칠팔구십]+)\s*분의\s*(?:\d+|[일이삼사오육칠팔구십]+)|수[십백천]|수만(?=\s*여?\s*[명곳개])/;
+const RELATIVE = /올해|금년|작년|지난해|재작년|내년/;
 const DENIES = /아니|아닙|없|않|못/;
 
 const tidy = (answer: string) => answer.replace(/\s*[[(]t\d+[\])]/g, "").replace(/[*_`#]+/g, "").replace(/^\s*[-•]\s+/gm, "").replace(/\s+/g, " ").trim();
