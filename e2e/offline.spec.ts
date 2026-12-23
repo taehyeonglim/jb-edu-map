@@ -35,6 +35,12 @@ test.describe("한 번 연 지도", () => {
     await expect(years(page)).toContainText("80,259");
     await expect(years(page)).toContainText("70,444");
 
+    // Some hosts add the deployment to the address of every script.
+    expect(await page.evaluate(async () => {
+      const script = document.querySelector<HTMLScriptElement>('script[src*="/_next/static/chunks/"]')!;
+      return (await fetch(`${script.src.split("?")[0]}?dpl=dpl_1`)).ok;
+    })).toBe(true);
+
     // The finder is loaded only when it is opened.
     await page.keyboard.press("ControlOrMeta+k");
     await page.getByRole("combobox", { name: "찾기" }).fill("ㅈㅈㅊㄷ");

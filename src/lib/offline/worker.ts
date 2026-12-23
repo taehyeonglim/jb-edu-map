@@ -13,6 +13,8 @@ declare const self: ServiceWorkerGlobalScope & { __SW_MANIFEST?: (PrecacheEntry 
 
 const serwist = new Serwist({
   precacheEntries: self.__SW_MANIFEST,
+  // Vercel can add the deployment to the address of a script.
+  precacheOptions: { ignoreURLParametersMatching: [/^dpl$/] },
   // A new worker waits until no page of the old deployment is open: such a page may still need the old scripts.
   skipWaiting: false,
   // The first one starts at once.
