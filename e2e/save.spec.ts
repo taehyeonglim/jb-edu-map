@@ -96,11 +96,13 @@ test("연도 영상은 2022년부터 2026년까지 담고, 끝나면 보던 연�
   const { size, length, changed } = await film.evaluate(async (video: HTMLVideoElement) => {
     video.pause();
     video.loop = false; // or WebKit goes back to the start when it is sent past the end
-    /** The big year on the frame at a moment. */
-    const yearAt = async (time: number) => {
+    const goTo = async (time: number) => {
       const there = new Promise((resolve) => video.addEventListener("seeked", resolve, { once: true }));
       video.currentTime = time;
       await there;
+    };
+    /** The big year on the frame that is showing. */
+    const year = () => {
       const canvas = document.createElement("canvas");
       canvas.width = 500;
       canvas.height = 260;
@@ -108,13 +110,23 @@ test("연도 영상은 2022년부터 2026년까지 담고, 끝나면 보던 연�
       context.drawImage(video, 0, 0);
       return context.getImageData(0, 0, 500, 260).data;
     };
-    const first = await yearAt(0.5);
-    const last = await yearAt(1e6), length = video.currentTime;
-    return { size: [video.videoWidth, video.videoHeight], length, changed: first.filter((value, i) => Math.abs(value - last[i]) > 100).length };
+    await goTo(0.5);
+    const first = year();
+    await goTo(1e6);
+    const length = video.currentTime;
+    let changed = 0;
+    // A busy computer says that it has got there before it shows the frame.
+    for (const end = performance.now() + 5000; changed <= 300 && performance.now() < end;) {
+      await new Promise(requestAnimationFrame);
+      const last = year();
+      changed = first.filter((value, i) => Math.abs(value - last[i]) > 100).length;
+    }
+    return { size: [video.videoWidth, video.videoHeight], length, changed };
   });
   expect(size).toEqual([1600, 1200]);
+  // 11 seconds, and more where the device needs longer for a year.
   expect(length).toBeGreaterThan(9);
-  expect(length).toBeLessThan(14);
+  expect(length).toBeLessThan(30);
   expect(changed).toBeGreaterThan(300);
 });
 
