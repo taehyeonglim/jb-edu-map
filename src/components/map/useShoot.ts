@@ -48,11 +48,16 @@ export function useShoot({ shoot, deckRef, worldRef, marks, ready }: {
   useEffect(() => {
     if (!shoot) return;
     const draw = () => deckRef.current?.deck?.redraw("picture");
-    let frame = requestAnimationFrame(function step() {
-      frame = requestAnimationFrame(step);
+    let frame = 0, turn = 0;
+    const ask = () => { frame = requestAnimationFrame(step); };
+    const step = () => {
+      // Not at once: a browser that is behind with its pictures puts them before everything else, and neither the next year nor the recorder would get a turn.
+      turn = window.setTimeout(ask);
       if (drawnAt.current !== document.timeline.currentTime) draw();
-    });
+    };
+    ask();
     return () => {
+      clearTimeout(turn);
       cancelAnimationFrame(frame);
       // Once more at the size of the screen.
       requestAnimationFrame(draw);

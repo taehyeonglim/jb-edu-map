@@ -122,7 +122,7 @@ export default function PictureMaker({ onShoot, captionOf, onFilming, onClose }:
         {sends && <button type="button" disabled={!shown || !canSend(shown.file)} onClick={send}>보내기</button>}
       </div>
       <p className="cyber-save-hint">
-        {!film && <span id="save-film-hint">{noFilm ?? `영상은 ${years[0]}년부터 ${years[years.length - 1]}년까지 차례로 보여주며 ${Math.round(filmPlan(years).ms / 1000)}초입니다. `}</span>}
+        {!film && <span id="save-film-hint">{noFilm ?? `영상은 ${years[0]}년부터 ${years[years.length - 1]}년까지 차례로 보여주며 약 ${Math.round(filmPlan(years).ms / 1000)}초입니다. `}</span>}
         출처와 기준일이 함께 들어가고, 배경 지도와 건물은 빠집니다.
       </p>
     </>

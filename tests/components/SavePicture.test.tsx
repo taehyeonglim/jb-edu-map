@@ -172,6 +172,14 @@ describe("a film of the years", () => {
     return page;
   };
   const years = (updates: { searchParams: URLSearchParams }[]) => updates.map((update) => update.searchParams.get("year"));
+  /** A device that is behind: for a while the page gets to nothing but its frames. */
+  const starve = (ms: number) => act(async () => {
+    const { onFrame } = map.props!.shoot!;
+    for (const end = clock + ms; clock < end;) {
+      clock += 100;
+      onFrame({ time: clock, width: 1440, height: 900, world: document.createElement("canvas"), map: document.createElement("canvas"), marks: "lights", still: true });
+    }
+  });
 
   it("plays through every survey and gives the year back that was on screen", async () => {
     const { updates, address } = await film("?year=2024&region=52110");
@@ -212,6 +220,32 @@ describe("a film of the years", () => {
     hidden.mockRestore();
     expect(await within(dialog()).findByRole("alert")).toHaveTextContent("이 화면을 켜 둔 채");
     await waitFor(() => expect(address().get("year")).toBeNull());
+  });
+
+  it("gives every survey its time from when it is on screen, or a slow device would leave one out", async () => {
+    const { updates, address } = await film();
+    await waitFor(() => expect(within(dialog()).getByRole("status")).toHaveTextContent("2022년"));
+    await draw(1000);
+    await starve(3000);
+    await waitFor(() => expect(address().get("year")).toBe("2023"));
+    await draw(1700);
+    expect(address().get("year")).toBe("2023");
+    await draw(600);
+    expect(address().get("year")).toBe("2024");
+    await draw(12_000);
+    await waitFor(() => expect(within(dialog()).getByLabelText(/2022년부터 2026년까지/)).toBeVisible());
+    expect(years(updates).slice(0, 5)).toEqual(["2022", "2023", "2024", "2025", null]);
+  });
+
+  it("does not wait for ever for the next survey, and says so", async () => {
+    const { address } = await film("?year=2024");
+    await waitFor(() => expect(within(dialog()).getByRole("status")).toHaveTextContent("2022년"));
+    await draw(1000);
+    await starve(20_000);
+    expect(await within(dialog()).findByRole("alert")).toHaveTextContent("모든 연도를 담지 못했습니다");
+    await waitFor(() => expect(address().get("year")).toBe("2024"));
+    expect(within(dialog()).queryByRole("button", { name: "영상 저장" })).toBeNull();
+    expect(button("영상 만들기")).toBeEnabled();
   });
 
   it("is not offered where there is nothing to play or no way to record it, and tells why", async () => {

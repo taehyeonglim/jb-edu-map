@@ -20,10 +20,10 @@ export function filmType(supported = canRecord): FilmType | null {
 
 const FIRST_MS = 1700, NEXT_MS = 1900, LAST_MS = 3800;
 
-/** When each survey appears after the start, and when the film ends. */
-export function filmPlan(years: readonly number[]): { cues: { at: number; year: number }[]; ms: number } {
-  const cues = years.map((year, i) => ({ year, at: i === 0 ? 0 : FIRST_MS + (i - 1) * NEXT_MS }));
-  return { cues, ms: cues[cues.length - 1].at + LAST_MS };
+/** How long each survey stays on screen, and how long the film gets where the device keeps up. */
+export function filmPlan(years: readonly number[]): { stays: number[]; ms: number } {
+  const stays = years.map((_, i) => (i === years.length - 1 ? LAST_MS : i === 0 ? FIRST_MS : NEXT_MS));
+  return { stays, ms: stays.reduce((sum, stay) => sum + stay, 0) };
 }
 
 /** Records the canvas until `finish`, which returns the film. */

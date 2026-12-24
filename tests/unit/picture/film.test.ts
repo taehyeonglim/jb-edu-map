@@ -5,10 +5,8 @@ import { filmPlan, filmType } from "@/lib/picture/film";
 
 describe("a film of the years", () => {
   it("shows every survey long enough to read it, and the last one longest", () => {
-    const { cues, ms } = filmPlan([2022, 2023, 2024, 2025, 2026]);
-    expect(cues.map((cue) => cue.year)).toEqual([2022, 2023, 2024, 2025, 2026]);
-    expect(cues[0].at).toBe(0);
-    const stays = cues.map((cue, i) => (cues[i + 1]?.at ?? ms) - cue.at);
+    const { stays, ms } = filmPlan([2022, 2023, 2024, 2025, 2026]);
+    expect(stays).toHaveLength(5);
     // The lights move first; what stands still after that can be read.
     stays.slice(1).forEach((stay) => expect(stay - CHANGE_MS).toBeGreaterThanOrEqual(700));
     expect(Math.max(...stays)).toBe(stays[4]);

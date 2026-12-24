@@ -22,6 +22,7 @@ const FILM_FRAME_MS = 1000 / 30 - 4;
 const NOTHING_DRAWN = "지도를 그리지 못해 저장할 그림을 만들지 못했습니다. 페이지를 새로 고친 뒤 다시 해 주세요.";
 const OUT_OF_SIGHT = "화면이 가려져 영상 만들기를 멈췄습니다. 이 화면을 켜 둔 채 다시 만들어 주세요.";
 const RESIZED = "화면 크기가 바뀌어 영상 만들기를 멈췄습니다. 다시 만들어 주세요.";
+const TOO_SLOW = "기기가 느려 영상에 모든 연도를 담지 못했습니다. 다른 탭과 앱을 닫고 다시 만들어 주세요.";
 
 /** One session with the map, from its making on. It ends once: with a shot, with a reason why there is none, or with null. */
 export class Shooting {
@@ -105,14 +106,17 @@ export function shootFilm({ pose, latest, years, type, onYear }: {
   type: FilmType;
   onYear: (year: number) => void;
 }): Shooting {
-  const { cues, ms } = filmPlan(years), settled = settling();
+  const { stays } = filmPlan(years), settled = settling();
   const canvas = document.createElement("canvas"), context = canvas.getContext("2d", { alpha: false })!;
   let font: string | null = null, page = { width: 0, height: 0 };
-  let recording: ReturnType<typeof recordCanvas> | null = null, startedAt = 0, paintedAt = 0, asked = years[0];
+  let recording: ReturnType<typeof recordCanvas> | null = null, paintedAt = 0, asked = years[0];
   let written: { captionOf: CaptionOf; caption: PictureCaption; sheet: HTMLCanvasElement } | null = null;
+  /** The survey in the film right now, and since when. */
+  let shown = { year: 0, since: 0 };
 
   const paint = (frame: MapFrame) => {
-    const { captionOf } = latest.current;
+    const { year, captionOf } = latest.current;
+    if (year !== shown.year) shown = { year, since: frame.time };
     // Another survey brings other words.
     if (written?.captionOf !== captionOf) {
       const caption = captionOf(frame.marks, frame.world !== null);
@@ -146,16 +150,20 @@ export function shootFilm({ pose, latest, years, type, onYear }: {
       Object.assign(canvas, filmSize(page.width, page.height));
       paint(frame);
       recording = recordCanvas(canvas, type);
-      startedAt = frame.time;
     },
   }, onEnd);
   function film(frame: MapFrame, { finish }: ReturnType<typeof recordCanvas>) {
     session.expectFrame();
     if (frame.width !== page.width || frame.height !== page.height) return session.stop(RESIZED);
-    const at = frame.time - startedAt, { year } = cues.findLast((cue) => cue.at <= at)!;
-    if (year !== asked) queueMicrotask(() => { if (!session.over) ask(year); });
     if (frame.time - paintedAt >= FILM_FRAME_MS) paint(frame);
-    if (at < ms) return;
+    // Counted from when a survey is in the film, not from when it was asked for: a slow device would leave one out.
+    const turn = years.indexOf(shown.year), over = frame.time - shown.since - stays[turn];
+    if (over < 0) return;
+    if (turn < years.length - 1) {
+      if (over > PATIENCE_MS) return session.stop(TOO_SLOW);
+      const next = years[turn + 1];
+      return queueMicrotask(() => { if (!session.over && asked !== next) ask(next); });
+    }
     const { caption } = written!, { width, height } = canvas;
     session.finish(finish().then((blob) => ({ blob, caption, width, height })));
   }
