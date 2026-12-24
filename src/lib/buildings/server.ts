@@ -27,7 +27,7 @@ export async function fetchBuildingTile(x: number, y: number, options: {
     if (source?.status !== "OK") {
       const code = source?.error?.code;
       throw new Error(code === "INVALID_KEY" ? "Building source invalid key"
-        : code === "INVALID_DOMAIN" ? "Building source invalid domain" : "Building source unavailable");
+        : code === "INVALID_DOMAIN" ? "Building source invalid domain" : "Building source unavailable", { cause: { code } });
     }
     const count = Number(source.record?.total);
     const pageCount = Number(source.page?.total);

@@ -10,7 +10,7 @@
 - `BUILDINGS_ENABLED=false`: 서버 API 긴급 중단(503, no-store).
 - `NEXT_PUBLIC_BUILDINGS_ENABLED=false`: 빌드 시 건물 기능 및 전환 UI를 끄고 평면으로 고정. 변경 후 재배포한다.
 
-API는 `/api/buildings/v1/16/{x}/{y}`이며 전북 도서 포함 bbox의 한 타일 여백까지만 허용한다. 전체 페이지 수/건수/중복 ID를 검사하며 8페이지 또는 전체 10초를 넘으면 실패한다. 성공만 하루 CDN/브라우저 캐시와 7일 stale-while-revalidate를 제공한다. 원천 URL이나 키는 응답 및 오류 로그에 남기지 않는다.
+API는 `/api/buildings/v1/16/{x}/{y}`이며 전북 도서 포함 bbox의 한 타일 여백까지만 허용한다. 전체 페이지 수/건수/중복 ID를 검사하며 8페이지 또는 전체 10초를 넘으면 실패한다. 성공만 하루 CDN/브라우저 캐시와 7일 stale-while-revalidate를 제공한다. 원천 URL이나 키는 응답 및 오류 로그에 남기지 않는다. 502 응답에는 정해 둔 낱말로 된 `reason`과 `code`만 넣는다.
 
 높이는 `height > 0` → `grnd_flr > 0 × 3m` → 높이 0의 윤곽 순서다. 원천값은 별도로 보존한다. 조회 시각은 원천 갱신일이나 교육통계 기준일을 의미하지 않는다.
 

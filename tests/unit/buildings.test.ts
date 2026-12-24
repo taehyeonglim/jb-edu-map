@@ -68,6 +68,22 @@ describe("building contract", () => {
       expect(JSON.stringify(warn.mock.calls)).not.toContain("api.vworld.kr");
     } finally { warn.mockRestore(); failed.mockRestore(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); }
   });
+  it.each([
+    ["VWorld refuses the domain", () => Promise.resolve(Response.json({ response: { status: "ERROR", error: { code: "INCORRECT_KEY", text: "private-test-credential" } } })), { reason: "Building source unavailable", code: "INCORRECT_KEY" }],
+    ["VWorld does not know the key", () => Promise.resolve(Response.json({ response: { status: "ERROR", error: { code: "INVALID_KEY" } } })), { reason: "Building source invalid key", code: "INVALID_KEY" }],
+    ["the connection breaks", () => Promise.reject(Object.assign(new Error("read ECONNRESET https://api.vworld.kr/req/data?key=private-test-credential"), { code: "ECONNRESET" })), { reason: "transport", code: "ECONNRESET" }],
+    ["the cause is not one it knows", () => Promise.reject(Object.assign(new Error("private-test-credential"), { code: "private-test-credential" })), { reason: "transport" }],
+  ])("answers with the reason in fixed words when %s", async (_when, answer, why) => {
+    vi.stubEnv("VWORLD_BUILDING_KEY", "private-test-credential");
+    const source = vi.spyOn(transport, "fetchVworldPage").mockImplementation(answer);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const response = await GET(new Request("http://localhost/api"), {params:Promise.resolve({z:"16",x:String(x),y:String(y)})});
+      expect(response.status).toBe(502);
+      expect(await response.json()).toEqual({ error: "건물 정보를 불러오지 못했습니다", ...why });
+      expect(JSON.stringify(warn.mock.calls)).not.toContain("private-test-credential");
+    } finally { warn.mockRestore(); source.mockRestore(); vi.unstubAllEnvs(); }
+  });
   it("never caches errors or accepts arbitrary geography", async () => {
     const response = await GET(new Request("http://localhost/api"),{params:Promise.resolve({z:"16",x:"0",y:"0"})});
     expect(response.status).toBe(400);
