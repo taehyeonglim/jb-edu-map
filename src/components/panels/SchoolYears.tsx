@@ -15,7 +15,7 @@ export default function SchoolYears({ school }: { school: School }) {
   if (!past && !notes.length && error) return null;
 
   return (
-    <div className="school-years mt-3 text-[11px] text-ink-muted" aria-busy={!past && !error}>
+    <div className="school-years mt-2 text-[11px] text-ink-muted" aria-busy={!past && !error}>
       {past ? <>
         <p>연도별 학생수</p>
         <ol className="mt-1 grid grid-cols-5 gap-1">

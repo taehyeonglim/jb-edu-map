@@ -13,6 +13,13 @@ import SchoolYears from "@/components/panels/SchoolYears";
 import { pillarOnScreen } from "@/components/world/scale";
 import { placeSchoolHud, type HudRect } from "./useHudLayout";
 
+/** The counts that every card shows, and the metrics that are nothing but one of them. */
+const COUNTS = [
+  { label: "학생", of: (school: School) => school.students, unit: "명", metric: "학생수" },
+  { label: "학급", of: (school: School) => school.classes, unit: "개", metric: "학급수" },
+  { label: "교원", of: (school: School) => school.teachers, unit: "명", metric: "교원수" },
+];
+
 export default function SchoolHud({
   school,
   viewport,
@@ -55,6 +62,7 @@ export default function SchoolHud({
   const position = placeSchoolHud(point, viewport, { width, height }, pillarShare ? [...obstacles, pillar] : obstacles);
   const number = (value: number | null, unit: string) => value === null ? "자료 없음" : `${value.toLocaleString("ko-KR")}${unit}`;
   const metricValue = metric.kind !== "region" ? metric.value(school) : null;
+  const onMap = metric.kind === "region" ? undefined : COUNTS.find((count) => count.metric === metric.title && count.of(school) === metricValue);
 
   return (
     <div className="pointer-events-none absolute inset-0 z-20" style={{ visibility: offscreen ? "hidden" : undefined }} data-testid="school-hud-anchor">
@@ -79,19 +87,15 @@ export default function SchoolHud({
           </div>
           <button type="button" aria-label="학교 HUD 닫기" onClick={onClose} className="min-h-11 min-w-11 rounded border border-line text-ink-muted hover:bg-accent-soft hover:text-ink">✕</button>
         </div>
-        <dl className="mt-3 grid grid-cols-3 gap-2">
-          {([
-            ["학생", school.students, "명"],
-            ["학급", school.classes, "개"],
-            ["교원", school.teachers, "명"],
-          ] as const).map(([label, value, unit]) => (
-            <div key={label} className="rounded-md border border-line/70 bg-surface/65 px-2 py-2">
-              <dt className="text-[10px] text-ink-muted">{label}</dt>
-              <dd className="mt-1 text-sm font-bold tabular-nums text-ink">{number(value, unit)}</dd>
+        <dl className="mt-2 grid grid-cols-3 gap-2">
+          {COUNTS.map((count) => (
+            <div key={count.label} className={`rounded-md border px-2 py-2 ${count === onMap ? "border-accent/45 bg-accent-soft/45" : "border-line/70 bg-surface/65"}`}>
+              <dt className="text-[10px] text-ink-muted">{count.label}{count === onMap && <span className="sr-only">(지도에 표시 중)</span>}</dt>
+              <dd className={`mt-1 text-sm font-bold tabular-nums ${count === onMap ? "text-accent" : "text-ink"}`}>{number(count.of(school), count.unit)}</dd>
             </div>
           ))}
         </dl>
-        {metric.kind !== "region" && (
+        {metric.kind !== "region" && !onMap && (
           <div className="mt-2 flex items-baseline justify-between gap-2 rounded-md border border-accent/25 bg-accent-soft/45 px-2 py-1.5 text-xs">
             <span className="truncate text-ink-muted">{metric.title}</span>
             <strong className="shrink-0 tabular-nums text-accent">{chartValueText(metricValue, metric.unit)}</strong>
@@ -106,7 +110,7 @@ export default function SchoolHud({
             <span> · 확인 {school.locationSource.verifiedAt}</span>
           </div>
         )}
-        <div className="mt-2 flex flex-wrap gap-x-4 text-xs font-semibold text-accent">
+        <div className="mt-2 flex flex-wrap items-center gap-x-4 text-xs font-semibold text-accent">
           <Link href={schoolPath(school.id)} prefetch={false} className="flex min-h-11 items-center underline underline-offset-2 lg:min-h-9">페이지로 보기</Link>
           {onStatistics && <button type="button" onClick={() => onStatistics(school.regionCode as RegionCode)} className="min-h-9 text-xs underline underline-offset-2">해당 시군 통계 보기</button>}
         </div>

@@ -1,5 +1,38 @@
 import { test, expect, docShot } from "./fixtures";
 
+for (const [width, height, indicator] of [[1440, 900, "students_total"], [390, 844, "students_total"], [390, 844, "students_per_class"]] as const) {
+  test(`학교 카드의 두 링크가 ${width}×${height} ${indicator}에서 한 줄에 나란히 다 보인다`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto(`/?world=0&region=52110&school=B000005959&indicator=${indicator}`);
+    const card = page.getByTestId("school-hud");
+    await expect(card.getByText("연도별 학생수")).toBeVisible({ timeout: 20_000 });
+    // From the card's edge to the words themselves: the boxes around them are taller, for a finger.
+    await expect.poll(() => card.evaluate((element) => {
+      const words = [...element.querySelectorAll("a, button")].filter((link) => /보기$/.test(link.textContent!)).map((link) => {
+        const range = document.createRange();
+        range.selectNodeContents(link);
+        return range.getBoundingClientRect();
+      });
+      const middles = words.map((box) => (box.top + box.bottom) / 2);
+      return { links: words.length, level: Math.abs(middles[0] - middles[1]) < 1, whole: words.every((box) => box.bottom + 3 < element.getBoundingClientRect().bottom) };
+    })).toEqual({ links: 2, level: true, whole: true });
+  });
+}
+
+test("휴대폰에서 지도 위 버튼들의 글자가 한 줄에 나란하다", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/?world=0");
+  await expect(page.getByRole("button", { name: "지도 저장", exact: true })).toBeVisible({ timeout: 20_000 });
+  const middles = await page.locator(".cyber-corner button, .cyber-settings summary").evaluateAll((buttons) => buttons.map((button) => {
+    const range = document.createRange();
+    range.selectNodeContents(button);
+    const { top, bottom } = range.getBoundingClientRect();
+    return (top + bottom) / 2;
+  }));
+  expect(middles.length).toBeGreaterThan(2);
+  expect(Math.max(...middles) - Math.min(...middles)).toBeLessThan(1.5);
+});
+
 for (const [width, height] of [[1440, 900], [1024, 768], [390, 844], [360, 640], [844, 390], [667, 375]]) {
   test(`관제실 ${width}×${height}: 전체 지도와 HUD가 컨트롤을 가리지 않는다`, async ({ page }) => {
     await page.setViewportSize({ width, height });
