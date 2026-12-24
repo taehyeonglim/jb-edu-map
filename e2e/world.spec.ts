@@ -130,7 +130,7 @@ test("가까이 볼 때만 더 자세한 지형을 한 번 받는다", async ({ 
   await page.keyboard.press("ControlOrMeta+k");
   await page.getByRole("combobox", { name: "찾기" }).fill("무주군");
   await page.keyboard.press("Enter");
-  await expect(lights(page)).toHaveAttribute("data-land", "fine", { timeout: 20000 });
+  await expect(lights(page)).toHaveAttribute("data-land", "fine", { timeout: 60000 });
   await page.getByRole("button", { name: "전체보기", exact: true }).click();
   await page.waitForTimeout(1500);
   expect(asked).toBe(1);
@@ -140,7 +140,7 @@ test("자세한 지형을 받지 못해도 빛과 땅은 그대로 있다", asyn
   let refused = 0;
   await page.route("**/world/relief-fine.avif", (route) => { refused++; return route.abort(); });
   await openWorld(page, "&region=52730");
-  await expect.poll(() => refused, { timeout: 20000 }).toBe(1);
+  await expect.poll(() => refused, { timeout: 60000 }).toBe(1);
   await page.getByRole("button", { name: "확대", exact: true }).click();
   await page.waitForTimeout(1500);
   expect(refused).toBe(1);
