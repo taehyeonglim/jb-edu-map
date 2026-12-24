@@ -49,14 +49,12 @@ export default function TopBar({ bundle, onExploreIssues, onFind, onStory }: Top
     const header = commandRef.current;
     const shell = header?.closest<HTMLElement>(".cyber-shell");
     if (!header || !shell) return;
-    const measure = () => {
-      // 0 while the story hides it; what hangs below it stays where it was.
-      const { height } = header.getBoundingClientRect();
-      if (height) shell.style.setProperty("--map-top", `${Math.ceil(height) + 8}px`);
-    };
-    measure();
+    // 0 while the story hides it; what hangs below it stays where it was.
+    const hang = (height: number) => { if (height) shell.style.setProperty("--map-top", `${Math.ceil(height) + 8}px`); };
+    hang(header.getBoundingClientRect().height);
     if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
+    // The height it brings. To measure again in here makes WebKit lay out newer content, and then report the change it could not deliver as an error.
+    const observer = new ResizeObserver(([{ borderBoxSize }]) => hang(borderBoxSize[0].blockSize));
     observer.observe(header);
     return () => { observer.disconnect(); shell.style.removeProperty("--map-top"); };
   }, []);
