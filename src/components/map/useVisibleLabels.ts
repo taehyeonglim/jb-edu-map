@@ -10,6 +10,8 @@ import type { RegionLabel } from "./layers/labelLayer";
 /** School names appear at neighbourhood scale, independently of region selection. */
 export const SCHOOL_LABEL_MIN_ZOOM = 15;
 
+const NONE = { regions: [], schools: [] };
+
 /** The names that fit on the screen as it is now without covering each other. */
 export function useVisibleLabels({ viewport, fontReady, fontFamily, zoom, regions, regionText, selectedCode, schools, schoolText, schoolsVisible, highlightedSchoolId, cardSaysName, heightOfSchool }: {
   viewport: WebMercatorViewport | null;
@@ -28,7 +30,8 @@ export function useVisibleLabels({ viewport, fontReady, fontFamily, zoom, region
   heightOfSchool: (school: PositionedSchool) => number;
 }): { regions: RegionLabel[]; schools: PositionedSchool[] } {
   return useMemo(() => {
-    if (!viewport || !fontReady) return { schools, regions };
+    // Not all of them: 750 names would flash over the map, and drawing them once takes a second without a graphics chip.
+    if (!viewport || !fontReady) return NONE;
     type Entry = { kind: "school"; value: PositionedSchool } | { kind: "region"; value: RegionLabel };
     const candidates: LabelCandidate<Entry>[] = regions.map((value) => ({
       value: { kind: "region", value },

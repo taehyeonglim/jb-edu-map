@@ -14,9 +14,9 @@ const THROTTLE_MS = 100;
  * labels are placed for, the zoom, and two flags on the map element.
  *
  * `data-map-ready` marks the first frame. `data-labels-ready` marks the first
- * frame drawn with labels: deck.gl builds their glyph atlas synchronously in
- * that frame, blocking the page for seconds on a slow machine, so tests wait
- * for it before they touch the map.
+ * frame drawn with labels, which need both their font and the camera. deck.gl
+ * builds their glyph atlas synchronously, blocking the page for seconds on a
+ * slow machine, so tests wait for this before they touch the map.
  */
 export function useRenderSignals({ containerRef, deckRef, fontReady, openingZoom, selectRegion }: {
   containerRef: RefObject<HTMLDivElement | null>;
@@ -37,9 +37,9 @@ export function useRenderSignals({ containerRef, deckRef, fontReady, openingZoom
 
   // Layout effects: <DeckGL> hands its layers over in one too, so the first
   // frame with labels always finds these up to date. A passive effect may not.
-  const fontReadyRef = useRef(fontReady);
+  const labelsGiven = useRef(false);
   const selectRegionRef = useRef(selectRegion);
-  useLayoutEffect(() => { fontReadyRef.current = fontReady; }, [fontReady]);
+  useLayoutEffect(() => { labelsGiven.current = fontReady && labelViewport !== null; }, [fontReady, labelViewport]);
   useLayoutEffect(() => { selectRegionRef.current = selectRegion; }, [selectRegion]);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
 
@@ -80,7 +80,7 @@ export function useRenderSignals({ containerRef, deckRef, fontReady, openingZoom
       container.setAttribute("data-map-ready", "true");
       if (deck) openE2eBridge(deck, (code) => selectRegionRef.current(code));
     }
-    if (fontReadyRef.current && !labelsReady.current) {
+    if (labelsGiven.current && !labelsReady.current) {
       labelsReady.current = true;
       container.setAttribute("data-labels-ready", "true");
     }
