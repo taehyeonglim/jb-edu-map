@@ -10,7 +10,7 @@ import { buildLights } from "./lights";
 import type { WorldMarks } from "./marks";
 import { buildPillars } from "./pillars";
 import { FAINT, linear, Places } from "./places";
-import { ARRIVE_MS, CHANGE_MS, pillarPixels, ramp, soft, STREET_FROM, STREET_TO } from "./scale";
+import { ARRIVE_MS, CHANGE_MS, FINE_FROM, pillarPixels, ramp, soft, STREET_FROM, STREET_TO } from "./scale";
 import { createStage } from "./stage";
 
 /** How a new state arrives: the first one rains down, later ones only move what differs. */
@@ -33,6 +33,8 @@ export interface World {
   begin(now: number): void;
   /** Draws one frame. True while something is still on its way. */
   render(viewport: MapViewport, now: number, roads: boolean): boolean;
+  /** Fetches the finer picture of the land. The next frame shows it. */
+  refine(): Promise<void>;
   /** Resolves once the GPU has finished what was drawn so far, first-use shader compilation included. */
   settled(): Promise<void>;
   dispose(): void;
@@ -78,6 +80,7 @@ export async function createWorld({ canvas, assets, relief, edges, forceWebGL, c
 
   // ---- the running change
   let begun = false, started = Infinity, span = 0, stale = true, lit = 0, arrived = 0;
+  let fine: THREE.Texture | null = null, gone = false;
   const from = { plate: 0, exact: 0, sparse: 0 }, to = { plate: 0, exact: 0, sparse: 0 };
   const progress = (now: number) => (span ? Math.min(1, Math.max(0, now - started) / span) : 1);
   const between = (key: keyof typeof from, ease: number) => from[key] + (to[key] - from[key]) * ease;
@@ -145,6 +148,8 @@ export async function createWorld({ canvas, assets, relief, edges, forceWebGL, c
       u.girth.value = 2.6 + 1.6 * ramp(8.5, 12, zoom) + 5.2 * near;
       u.contour.value = 1 - ramp(9.2, 10.2, zoom); // 6 m height steps look ragged up close
       u.detail.value = 1 - 0.55 * ramp(9.2, 10.9, zoom) - 0.37 * ramp(11.8, 14.5, zoom);
+      // From far away the land looks the same whether the finer picture is here or not.
+      u.coarse.value = fine ? 1 - ramp(FINE_FROM - 0.2, FINE_FROM + 0.4, zoom) : 0;
       u.over.value = roads ? ramp(STREET_FROM, STREET_TO, zoom) : 0;
       u.plate.value = between("plate", ease);
       u.exact.value = between("exact", ease);
@@ -153,6 +158,12 @@ export async function createWorld({ canvas, assets, relief, edges, forceWebGL, c
       pipeline.render();
       stale = t < 1;
       return begun && stale;
+    },
+    async refine() {
+      const next = await loadFineLand();
+      if (gone) return;
+      ground.repaint(fine = next);
+      relief.dispose();
     },
     async settled() {
       const { device, gl } = renderer.backend as unknown as { device?: { queue: { onSubmittedWorkDone(): Promise<unknown> } }; gl?: WebGL2RenderingContext };
@@ -164,25 +175,36 @@ export async function createWorld({ canvas, assets, relief, edges, forceWebGL, c
       gl.deleteSync(sync);
     },
     dispose() {
+      gone = true;
       renderer.onDeviceLost = () => {};
       pipeline.dispose();
       lights.dispose();
       relief.dispose();
+      fine?.dispose();
       edges.dispose();
       renderer.dispose();
     },
   };
 }
 
+/** For a picture that holds numbers instead of colours, and is seen from afar and at a slant. */
+function asData(map: THREE.Texture) {
+  map.colorSpace = THREE.NoColorSpace;
+  map.generateMipmaps = true;
+  map.minFilter = THREE.LinearMipmapLinearFilter;
+  map.anisotropy = 8;
+  return map;
+}
+
+/** An image bitmap is decoded outside the page's own thread, which would stand still for a picture of this size. */
+async function loadFineLand() {
+  const map = asData(new THREE.Texture(await new THREE.ImageBitmapLoader().loadAsync("/world/relief-fine.avif")));
+  map.needsUpdate = true;
+  return map;
+}
+
 export async function loadWorld(options: Omit<Parameters<typeof createWorld>[0], "relief" | "edges">): Promise<World> {
-  const load = async (url: string) => {
-    const map = await new THREE.TextureLoader().loadAsync(url);
-    map.colorSpace = THREE.NoColorSpace;
-    map.generateMipmaps = true;
-    map.minFilter = THREE.LinearMipmapLinearFilter;
-    map.anisotropy = 8;
-    return map;
-  };
+  const load = async (url: string) => asData(await new THREE.TextureLoader().loadAsync(url));
   const [relief, edges] = await Promise.all([load("/world/relief.webp"), load("/world/edges.jpg")]);
   return createWorld({ ...options, relief, edges });
 }

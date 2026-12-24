@@ -1,7 +1,12 @@
 // Numbers shared by the scene and by whatever has to line up with it. Nothing here may import three.js.
 
-/** Between these zooms the land gives way to the road map while the lights stay. Any later and the terrain would be a blur. */
+/** Between these zooms the land gives way to the road map while the lights stay. Any later, its folds would outdo the lights and lie across the streets. */
 export const STREET_FROM = 10.8, STREET_TO = 11.8;
+
+/** From here on the land is large enough for its finer picture. Further out, the smaller folds in it would only be noise. */
+export const FINE_FROM = 9.5;
+/** Whether the finer picture would show: not from far away, and not once the road map lies over the land. */
+export const wantsFineLand = (zoom: number, roads: boolean) => zoom >= FINE_FROM && !(roads && zoom >= STREET_TO);
 
 /** How long the lights take to come down at first, and to follow a new state later. */
 export const ARRIVE_MS = 3200, CHANGE_MS = 1100;

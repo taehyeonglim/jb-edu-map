@@ -1,6 +1,6 @@
 import { WebMercatorViewport } from "@deck.gl/core";
 import { describe, expect, it } from "vitest";
-import { pillarAt, pillarOnScreen, pillarPixels } from "@/components/world/scale";
+import { pillarAt, pillarOnScreen, pillarPixels, STREET_TO, wantsFineLand } from "@/components/world/scale";
 
 const viewport = new WebMercatorViewport({ width: 1200, height: 800, longitude: 127.1, latitude: 35.8, zoom: 9.5, pitch: 45 });
 const middle = { id: "middle", lng: 127.1, lat: 35.8, share: 0.5 };
@@ -27,6 +27,22 @@ describe("pillarOnScreen", () => {
     expect(share(390)).toBeCloseTo(share(600), 1);
     expect(pillarPixels(9.5, 844)).toBe(pillarPixels(9.5));
     expect(pillarPixels(9.5, 1080)).toBe(pillarPixels(9.5));
+  });
+});
+
+describe("wantsFineLand", () => {
+  it.each([["a phone", 6.93], ["a laptop", 8.81], ["a large screen", 9.34]])("leaves the opening view of %s with the small picture", (_, zoom) => {
+    expect(wantsFineLand(zoom, true)).toBe(false);
+  });
+
+  it.each([["무주군", 10.23], ["전주시", 10.93]])("asks for the finer one where %s fills the screen", (_, zoom) => {
+    expect(wantsFineLand(zoom, true)).toBe(true);
+  });
+
+  it("does not ask once the road map covers the land, but does where there is no road map", () => {
+    expect(wantsFineLand(STREET_TO, true)).toBe(false);
+    expect(wantsFineLand(STREET_TO + 3, true)).toBe(false);
+    expect(wantsFineLand(STREET_TO + 3, false)).toBe(true);
   });
 });
 

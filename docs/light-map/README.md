@@ -42,15 +42,18 @@ deck.gl이 조작·클릭·글자·건물을 맡고, three.js 캔버스가 그 �
 
 ## 땅
 
-`npm run data:world`가 `public/world`의 파일 세 개를 만듭니다.
+`npm run data:world`가 `public/world`의 파일 네 개를 만듭니다.
 
 | 파일 | 내용 |
 | --- | --- |
 | `relief.webp` | 경사와 높이. 음영에만 씀 |
+| `relief-fine.avif` | 같은 땅을 화소 네 배로 담은 것. 가까이 볼 때만 받음 |
 | `edges.jpg` | 시군과 전북 경계 둘레의 빛 |
 | `world.json` | 평면 지도보다 촘촘한 시군 경계와 이름 자리 |
 
 높이는 공개 자료 [Terrain Tiles](https://registry.opendata.aws/terrain-tiles)에서 가져와 2.6배로 키워 음영을 만듭니다. 출처는 지도 오른쪽 위에 적습니다.
+
+자세한 그림(741KB)은 지도가 줌 9.5보다 가까이에서 멈췄을 때 한 번 받아 바꿔 끼웁니다. 더 멀리서는 산줄기가 너무 잘아 읽기 어려우므로, 받은 뒤에도 처음 그림과 같게 보이도록 흐리게 줄입니다. 받지 못했거나 데이터 절약 모드이면 `relief.webp`를 그대로 씁니다. 오프라인 저장본에는 넣지 않습니다.
 
 색은 학생 `#ffb254`, 교원 `#72e5bd`, 특수학급·특수학교 학생 `#b0b9ff`이며 나머지는 `src/lib/theme.ts`를 따릅니다.
 

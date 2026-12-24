@@ -16,7 +16,7 @@ export function buildGround(stage: Stage, scene: THREE.Scene, glow: THREE.Scene,
   const inside = smoothstep(0, 0.16, min(min(uv.x, uv.x.oneMinus()), min(uv.y, uv.y.oneMinus())));
 
   // ---- light from the north-west, a cool rim from the other side
-  const ground = texture(relief, uv), slope = ground.xy.mul(2).sub(1);
+  const picture = texture(relief, uv), ground = picture.bias(u.coarse), slope = ground.xy.mul(2).sub(1);
   const up = sqrt(max(0, float(1).sub(dot(slope, slope))));
   const altitude = max(0, ground.z.sub(32 / 255)).mul(255 / 223);
   const key = normalize(vec3(-0.62, 0.6, 0.5));
@@ -112,6 +112,8 @@ export function buildGround(stage: Stage, scene: THREE.Scene, glow: THREE.Scene,
   const most = Math.max(...rims.map((paths) => segments(paths, 1).length));
   const chosen = [vec3(0.3, 1.25, 1.4), vec3(0.75, 0.8, 1.9)].map((tone) => strokes(stage, glow, new Float32Array(most), 2.6, tone, 2));
   return {
+    /** Puts another picture of the same land in place of the first. */
+    repaint(next: THREE.Texture) { picture.value = next; },
     /** Bright borders around the chosen 시군 and the one it is compared with. */
     outline(codes: readonly (string | null)[]) {
       chosen.forEach(({ mesh, geometry, ends }, i) => {

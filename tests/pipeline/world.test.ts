@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { WorldAssets } from "../../src/components/world/assets";
-import { boxOf, checkWorld, decodeTerrarium, placeLabels, slopes, tilesAround, triangulate, type Point } from "../../scripts/pipeline/lib/world";
+import { boxOf, checkWorld, decodeTerrarium, finer, placeLabels, slopes, tilesAround, triangulate, type Point } from "../../scripts/pipeline/lib/world";
 import { toCommon } from "../../src/lib/geo/mercator";
 
 const JEONBUK = [125.96651, 35.2992, 127.91147, 36.15642] as const;
@@ -15,6 +15,14 @@ describe("tilesAround", () => {
     expect(box).toEqual({ x0: 435, x1: 438, y0: 309.5, y1: 311.5 });
     const [west, south] = toCommon(JEONBUK[0], JEONBUK[1]), [east, north] = toCommon(JEONBUK[2], JEONBUK[3]);
     expect(west > box.x0 && east < box.x1 && south > box.y0 && north < box.y1).toBe(true);
+  });
+});
+
+describe("finer", () => {
+  it("takes the four tiles inside every tile, so that the finer picture lies exactly on the other one", () => {
+    const coarse = tilesAround(JEONBUK, 10), fine = finer(coarse);
+    expect(fine).toEqual({ z: 11, x0: 1740, x1: 1752, y0: 802, y1: 810 });
+    expect(boxOf(fine)).toEqual(boxOf(coarse));
   });
 });
 

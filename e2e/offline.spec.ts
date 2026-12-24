@@ -58,6 +58,7 @@ test.describe("한 번 연 지도", () => {
       return urls;
     });
     expect(kept.filter((url) => new URL(url).origin !== new URL(page.url()).origin || url.includes("/api/"))).toEqual([]);
+    expect(kept.filter((url) => url.includes("/world/relief")).map((url) => new URL(url).pathname)).toEqual(["/world/relief.webp"]);
 
     await context.setOffline(true);
     await page.goto("/?region=52110&year=2022");

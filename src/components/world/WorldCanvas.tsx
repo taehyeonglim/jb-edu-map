@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type Ref } from "react";
+import { savesData } from "@/lib/savesData";
 import type { WorldAssets } from "./assets";
 import type { MapViewport } from "./cameraSync";
 import { Pace } from "./pace";
-import { STREET_FROM } from "./scale";
+import { STREET_FROM, wantsFineLand } from "./scale";
 import type { World, WorldView } from "./world";
 
 export interface WorldHandle {
@@ -16,6 +17,8 @@ export interface WorldHandle {
 }
 
 const FADE_MS = 600;
+/** How long the map has to stand still before more is fetched for what it shows. */
+const REST_MS = 300;
 
 /**
  * The canvas under the map. It has no loop of its own: deck.gl's frames draw
@@ -60,7 +63,19 @@ export default function WorldCanvas(props: {
     const element = canvas.current!, { assets, webglOnly, mobile } = latest.current;
     const pace = new Pace(window.devicePixelRatio, mobile ? 1.5 : 2);
     let dropped = false, made: World | null = null, timer = 0, frame = 0, size = "";
+    let refined = savesData(), rest = 0;
     let drawnAt: CSSNumberish | null = null;
+    /** Fetches the finer picture of the land, once, for who looks closer. Without it the land stays as it is. */
+    const refine = () => {
+      const { posing, roads } = latest.current, viewport = latest.current.viewport();
+      if (refined || posing || !viewport || !wantsFineLand(viewport.zoom, roads)) return;
+      refined = true;
+      made!.refine().then(() => {
+        if (dropped) return;
+        element.dataset.land = "fine";
+        latest.current.redraw();
+      }, () => {});
+    };
     const draw = (viewport: MapViewport) => {
       if (!made) return;
       const { roads, posing } = latest.current, over = roads && viewport.zoom >= STREET_FROM, ratio = posing?.ratio ?? pace.ratio;
@@ -73,6 +88,8 @@ export default function WorldCanvas(props: {
       const going = made.render(viewport, performance.now(), roads);
       moving.current = going || !paint.current;
       if (going && !frame) frame = requestAnimationFrame(step);
+      clearTimeout(rest);
+      if (!refined) rest = window.setTimeout(refine, REST_MS);
     };
     const step = (now: number) => {
       frame = 0;
@@ -99,6 +116,7 @@ export default function WorldCanvas(props: {
       if (dropped) return;
       if (latest.current.view !== first) lights = made.show(latest.current.view, performance.now(), latest.current.reduceMotion);
       element.dataset.lights = String(lights);
+      element.dataset.land = "coarse";
       world.current = made;
       paint.current = draw;
       made.begin(performance.now());
@@ -114,6 +132,7 @@ export default function WorldCanvas(props: {
       dropped = true;
       cancelAnimationFrame(frame);
       clearTimeout(timer);
+      clearTimeout(rest);
       world.current = paint.current = null;
       made?.dispose();
     };

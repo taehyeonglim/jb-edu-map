@@ -4,7 +4,7 @@ export interface WorldAssets {
   origin: [number, number];
   /** Stored coordinates are whole numbers; multiply by this to get common units. */
   scale: number;
-  /** The common-space box that relief.webp and edges.jpg cover. */
+  /** The common-space box that the pictures of the land cover. */
   relief: { x0: number; x1: number; y0: number; y1: number };
   /** The province's own border, as closed rings of x,y,x,y… */
   outline: number[][];

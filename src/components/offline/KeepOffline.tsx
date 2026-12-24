@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 // Listens for the worker from the moment the page opens.
 import "@/lib/offline/state";
+import { savesData } from "@/lib/savesData";
 
 /** The map, its lights and the first look around come first. */
 const SETTLE_MS = 5000;
@@ -12,8 +13,6 @@ const FONTS = "/_next/static/media/";
 const published = () =>
   process.env.NODE_ENV === "production" &&
   (process.env.NEXT_PUBLIC_E2E === "1" || !/^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname));
-
-const savesData = () => (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
 
 async function start() {
   await navigator.serviceWorker.register("/offline/sw.js", { scope: "/", updateViaCache: "none" });

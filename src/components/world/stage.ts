@@ -45,6 +45,8 @@ export function createStage(assets: WorldAssets, places: Places) {
     contour: uniform(1),
     /** Contrast of the terrain and of the light on it. Close by, both would only be large soft stains. */
     detail: uniform(1),
+    /** 1 where the finer picture of the land has to look like the other one, 0 where it may show all it has. */
+    coarse: uniform(0),
   };
   const { relief, origin } = assets;
   return {

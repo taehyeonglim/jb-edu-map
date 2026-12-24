@@ -6,6 +6,8 @@ export const { dynamic, dynamicParams, revalidate, generateStaticParams, GET } =
   useNativeEsbuild: true,
   esbuildOptions: { sourcemap: false },
   globPatterns: [".next/static/chunks/**/*.{js,css}", "public/{data,world}/**/*"],
+  // Every device would download it for a sharper look at the hills. The map does without it.
+  globIgnores: ["public/world/relief-fine.avif"],
   // The page depends on the settings of the build too, so every build has its own.
   additionalPrecacheEntries: [{ url: "/", revision: crypto.randomUUID() }],
 });

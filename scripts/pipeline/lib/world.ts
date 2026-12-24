@@ -20,6 +20,9 @@ export function tilesAround([west, south, east, north]: readonly [number, number
   return { z, x0: Math.floor(column(west)), x1: Math.ceil(column(east)), y0: Math.floor(row(north)), y1: Math.ceil(row(south)) };
 }
 
+/** The same area one zoom deeper. Asking `tilesAround` again would cut it closer, and the two pictures would no longer lie on each other. */
+export const finer = ({ z, x0, x1, y0, y1 }: TileRange): TileRange => ({ z: z + 1, x0: x0 * 2, x1: x1 * 2, y0: y0 * 2, y1: y1 * 2 });
+
 /** The same area in deck.gl common space, where y grows north. */
 export function boxOf({ z, x0, x1, y0, y1 }: TileRange) {
   const unit = 512 / 2 ** z;

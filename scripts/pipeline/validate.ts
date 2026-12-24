@@ -425,7 +425,7 @@ function main(): void {
   // (9) the ground of the city scene.
   const worldDir = path.resolve(PUBLIC_DATA_DIR, "../world");
   const world = loadJSON<WorldAssets>(path.join(worldDir, "world.json")), borders = loadJSON<RegionsFeatureCollection>(REGIONS_GEOJSON_PATH);
-  if (!world || !borders || !["relief.webp", "edges.jpg"].every((file) => existsSync(path.join(worldDir, file)))) fail("9:world", "public/world is incomplete — run: npm run data:world");
+  if (!world || !borders || !["relief.webp", "relief-fine.avif", "edges.jpg"].every((file) => existsSync(path.join(worldDir, file)))) fail("9:world", "public/world is incomplete — run: npm run data:world");
   else for (const problem of checkWorld(world, borders)) fail("9:world", problem);
 
   const matchReport = loadJSON<SchoolsMatchReport>(MATCH_REPORT_PATH);

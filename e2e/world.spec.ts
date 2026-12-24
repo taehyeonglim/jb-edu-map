@@ -118,6 +118,36 @@ test("브라우저 막대가 보이는 휴대폰에서도 고른 학교가 버�
   }
 });
 
+test("가까이 볼 때만 더 자세한 지형을 한 번 받는다", async ({ page }) => {
+  let asked = 0;
+  page.on("request", (request) => { if (request.url().endsWith("/world/relief-fine.avif")) asked++; });
+  await openWorld(page);
+  await expect(lights(page)).toHaveAttribute("data-land", "coarse");
+  // Long enough for the map to count as standing still.
+  await page.waitForTimeout(1500);
+  expect(asked).toBe(0);
+
+  await page.keyboard.press("ControlOrMeta+k");
+  await page.getByRole("combobox", { name: "찾기" }).fill("무주군");
+  await page.keyboard.press("Enter");
+  await expect(lights(page)).toHaveAttribute("data-land", "fine", { timeout: 20000 });
+  await page.getByRole("button", { name: "전체보기", exact: true }).click();
+  await page.waitForTimeout(1500);
+  expect(asked).toBe(1);
+});
+
+test("자세한 지형을 받지 못해도 빛과 땅은 그대로 있다", async ({ page }) => {
+  let refused = 0;
+  await page.route("**/world/relief-fine.avif", (route) => { refused++; return route.abort(); });
+  await openWorld(page, "&region=52730");
+  await expect.poll(() => refused, { timeout: 20000 }).toBe(1);
+  await page.getByRole("button", { name: "확대", exact: true }).click();
+  await page.waitForTimeout(1500);
+  expect(refused).toBe(1);
+  await expect(lights(page)).toHaveAttribute("data-land", "coarse");
+  await expect(map(page)).toHaveAttribute("data-world", "webgl2");
+});
+
 test("평면 지도와 끈 빛 화면에서는 캔버스를 만들지 않는다", async ({ page }) => {
   await page.goto("/?scene=flat&world=gl");
   await ready(page);

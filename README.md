@@ -38,7 +38,7 @@
 - **기둥:** 학급당 학생수처럼 학교마다 값이 있는 지표는 기둥 하나로 보여줍니다. 빛과 기둥의 높이는 0부터 값에 정비례합니다.
 - **시군 판:** 비율·증감처럼 시군별 값만 있는 지표는 시군의 색으로 보여줍니다. 학교의 수치로 해석하지 않도록 학교 위치는 `학교 위치 보기`로 따로 켭니다.
 - **연도 비교:** 높이와 색 구간은 2022~2026년 전체를 기준으로 고정되어 해마다의 증감을 그대로 비교할 수 있습니다. 학생수에서는 2022년보다 꺼진 빛과 켜진 빛을 나눠 적습니다.
-- **지형:** 산은 음영으로만 그립니다. 빛과 기둥은 산 높이와 관계없이 같은 바닥에서 시작합니다.
+- **지형:** 산은 음영으로만 그리며, 시군을 확대하면 더 자세해집니다. 빛과 기둥은 산 높이와 관계없이 같은 바닥에서 시작합니다.
 
 가까이 확대하면 도로 지도와 건물로 이어집니다. 지도 설정에서 평면 지도, 원통·점 표현도 고를 수 있습니다. 그래픽 장치가 없는 컴퓨터에서는 빛 대신 점과 밀도로 표시하고, WebGL을 쓸 수 없거나 지도에 오류가 생기면 학교 상세를 포함한 표 화면을 제공합니다. 기기에서 동작 줄이기를 켜면 움직임 없이 바로 바뀝니다. 만든 방법은 [빛 화면 설계](docs/light-map/README.md)에 있습니다.
 
@@ -112,7 +112,7 @@ GitHub Actions는 push·PR마다 문서·데이터·타입·lint·단위 테스�
 - **전북특별자치도교육청 폐교재산 현황**: 수록된 폐교재산과 활용 상태. 모든 폐교의 역사 전체를 뜻하지 않습니다.
 - **[vuski/admdongkor](https://github.com/vuski/admdongkor)**: 통계청 SGIS 기반 경계, CC BY 4.0. 이 프로젝트는 경계를 단순화·가공하여 시군·인접 지역·읍면동 GeoJSON으로 배포하고 앱에도 출처를 표시합니다.
 - **VWorld 오픈API**: 배경지도와 근접 건물. 지도에 출처를 표시합니다.
-- **[Terrain Tiles](https://registry.opendata.aws/terrain-tiles)**: 입체 지형의 음영에만 쓰는 고도 자료(2026-12-23 내려받음, 경사와 높이를 가공). 기둥은 산 높이와 관계없이 같은 바닥에서 시작합니다. 원자료 표기: Mapzen. United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey. Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration.
+- **[Terrain Tiles](https://registry.opendata.aws/terrain-tiles)**: 입체 지형의 음영에만 쓰는 고도 자료(2026-12-23과 24일에 내려받음, 경사와 높이를 가공). 기둥은 산 높이와 관계없이 같은 바닥에서 시작합니다. 원자료 표기: Mapzen. United States 3DEP (formerly NED) and global GMTED2010 and SRTM terrain data courtesy of the U.S. Geological Survey. Global ETOPO1 terrain data U.S. National Oceanic and Atmospheric Administration.
 - **교육문제 자료**: 행정안전부 지정 현황, 전북교육청 공식 기관·사업 명단, 지역아동센터 자료 등. [교육 자원 안내](docs/ISSUE_RESOURCES.md)에 범위와 기준일을 기록합니다.
 
 공식 인구감소지역 지정은 미래 소멸 예측이 아닙니다. 소규모학교 기준은 앱의 탐색 기준이며 통폐합 예정·정책 효과·서비스 충분성을 수치만으로 판정하지 않습니다. 결측값과 0을 구분하고 정책 문서 발행일, 통계 기준일, 공식 자료 확인일을 구별합니다.
