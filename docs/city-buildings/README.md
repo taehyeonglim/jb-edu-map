@@ -4,7 +4,7 @@
 
 ## 운영 설정
 
-- `vercel.json`의 `regions: ["icn1"]`: 건물 API를 서울에서 실행한다. 미국 iad1에서는 원천 연결 종료/HTTP 오류가 재현됐고 서울에서 정상 반환됐다. 2026-12-24에 만든 미리보기에서는 서울에서도 같은 오류가 났고 원인은 [확인 중](../UPGRADE_VALIDATION.md#합치기-전에-확인할-것)이다. Next.js의 폐기된 `preferredRegion` 설정은 사용하지 않는다.
+- `vercel.json`의 `regions: ["icn1"]`: 건물 API를 서울에서 실행한다. 미국 iad1에서는 원천 연결 종료/HTTP 오류가 재현됐고 서울에서 정상 반환됐다. 2026-12-24에 새로 배포한 것은 코드와 상관없이 서울에서도 같은 오류가 난다([확인한 내용](../UPGRADE_VALIDATION.md#합치기-전에-확인할-것)). Next.js의 폐기된 `preferredRegion` 설정은 사용하지 않는다.
 - `VWORLD_BUILDING_KEY`: 서버 전용 VWorld 데이터 API 키. 기존 공개 배경지도 키 설정과 별개다.
 - `VWORLD_BUILDING_DOMAIN`: VWorld 키에 등록한 도메인.
 - `BUILDINGS_ENABLED=false`: 서버 API 긴급 중단(503, no-store).
