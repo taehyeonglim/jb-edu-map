@@ -106,11 +106,13 @@ export default function PictureMaker({ onShoot, captionOf, onFilming, onClose }:
         <h2>지도 저장</h2>
         <button type="button" aria-label="닫기" onClick={onClose}>✕</button>
       </div>
-      <div className="cyber-save-stage" data-empty={!shown} style={{ aspectRatio: shape }}>
-        {film ? <video key={film.url} src={film.url} aria-label={film.words} controls autoPlay loop muted playsInline />
-          // eslint-disable-next-line @next/next/no-img-element -- made on this page, so there is nothing to optimize
-          : image && <img src={image.url} alt={image.words} />}
-      </div>
+      {(shown || !problem) && (
+        <div className="cyber-save-stage" data-empty={!shown} style={{ aspectRatio: shape }}>
+          {film ? <video key={film.url} src={film.url} aria-label={film.words} controls autoPlay loop muted playsInline />
+            // eslint-disable-next-line @next/next/no-img-element -- made on this page, so there is nothing to optimize
+            : image && <img src={image.url} alt={image.words} />}
+        </div>
+      )}
       <p className="cyber-save-facts"><span>{shown?.facts}</span><span role="status">{said}</span></p>
       {problem && <p role="alert" className="cyber-save-problem">{problem}</p>}
       <div className="cyber-save-actions">

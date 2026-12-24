@@ -103,6 +103,16 @@ describe("a picture of the map", () => {
     expect(await within(dialog()).findByRole("img")).toBeVisible();
   });
 
+  it("says why there is none, without an empty frame above the words", async () => {
+    vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((done) => done(null));
+    await open();
+    expect(dialog().querySelector(".cyber-save-stage")).not.toBeNull();
+    await draw(800);
+    expect(await within(dialog()).findByRole("alert")).not.toBeEmptyDOMElement();
+    expect(dialog().querySelector(".cyber-save-stage")).toBeNull();
+    expect(button("이미지 저장")).toBeDisabled();
+  });
+
   it("lets go of the map when it is closed before the picture is there", async () => {
     await open();
     await userEvent.click(button("닫기"));
