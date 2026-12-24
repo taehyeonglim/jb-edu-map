@@ -43,6 +43,7 @@
 - 지도 설정의 `입체 현황판`·`평면`을 `입체 지도`·`평면 지도`로 변경.
 - 새 환경변수 `ANTHROPIC_API_KEY`, `ASK_MODEL`, `ASK_EFFORT`, `NEXT_PUBLIC_OFFLINE`. 모두 선택 사항이며 넣지 않아도 이전처럼 동작.
 - 건물도 배경지도 키 `NEXT_PUBLIC_VWORLD_KEY`를 사용. `VWORLD_BUILDING_KEY`, `VWORLD_BUILDING_DOMAIN`, `BUILDINGS_ENABLED`는 더 쓰지 않으며 서버의 `/api/buildings/` 주소는 없어짐.
+- 모든 페이지가 `Content-Security-Policy: frame-src https://vercel.live`를 보냄. 다른 사이트를 iframe으로 넣으려면 `next.config.ts`에 그 주소를 더해야 함.
 
 ## 2026-10-04 — 소셜 공유 썸네일 개선
 
