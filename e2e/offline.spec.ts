@@ -12,8 +12,8 @@ const years = (page: Page) => page.getByRole("group", { name: "조사 연도" })
 async function openAndKeep(page: Page, request: APIRequestContext, address: string) {
   const worker = await request.get("/offline/sw.js");
   expect(worker.ok()).toBe(true);
-  // The development server has no finished files to keep.
-  test.skip(!(await worker.text()).includes("/_next/static/chunks/"), "빌드한 앱에서만 저장한다");
+  // The development server has no finished page to keep.
+  test.skip(!/"?url"?:\s*"\/"/.test(await worker.text()), "빌드한 앱에서만 저장한다");
   test.slow();
   await page.goto(address);
   await ready(page);
@@ -71,7 +71,7 @@ test.describe("한 번 연 지도", () => {
 
     // Some hosts add the deployment to the address of every script.
     expect(await page.evaluate(async () => {
-      const script = document.querySelector<HTMLScriptElement>('script[src*="/_next/static/chunks/"]')!;
+      const script = document.querySelector<HTMLScriptElement>('script[src*="/_next/static/"]')!;
       return (await fetch(`${script.src.split("?")[0]}?dpl=dpl_1`)).ok;
     })).toBe(true);
 

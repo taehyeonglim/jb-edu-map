@@ -42,11 +42,11 @@ describe("KeepOffline", () => {
   });
 
   it("has the worker keep the parts of the font that were loaded before it was there", async () => {
-    const part = "https://map.test/_next/static/media/a1b2.woff2";
-    vi.spyOn(performance, "getEntriesByType").mockReturnValue([part, "https://map.test/data/schools.json"].map((name) => ({ name }) as PerformanceEntry));
+    const parts = ["https://map.test/_next/static/media/a1b2.woff2", "https://map.test/_next/static/immutable/media/c3d4.woff2"];
+    vi.spyOn(performance, "getEntriesByType").mockReturnValue([...parts, "https://map.test/data/schools.json"].map((name) => ({ name }) as PerformanceEntry));
     render(<KeepOffline ready />);
     await wait();
-    expect(active.postMessage).toHaveBeenCalledExactlyOnceWith({ type: "CACHE_URLS", payload: { urlsToCache: [part] } });
+    expect(active.postMessage).toHaveBeenCalledExactlyOnceWith({ type: "CACHE_URLS", payload: { urlsToCache: parts } });
   });
 
   it("downloads nothing more for a visitor who saves data", async () => {

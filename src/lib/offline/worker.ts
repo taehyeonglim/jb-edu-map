@@ -7,6 +7,7 @@
 import { CacheFirst, ExpirationPlugin, Serwist, type PrecacheEntry } from "serwist";
 
 import { answer } from "./answer";
+import { isFont } from "./files";
 import { FROM_COPY } from "./message";
 
 declare const self: ServiceWorkerGlobalScope & { __SW_MANIFEST?: (PrecacheEntry | string)[] };
@@ -23,7 +24,7 @@ const serwist = new Serwist({
   navigationPreload: false,
   runtimeCaching: [{
     // Only the parts of the font that have been shown. All of them would be more than the rest together.
-    matcher: ({ url, sameOrigin }) => sameOrigin && url.pathname.startsWith("/_next/static/media/"),
+    matcher: ({ url, sameOrigin }) => sameOrigin && isFont(url.pathname),
     handler: new CacheFirst({ cacheName: "fonts", plugins: [new ExpirationPlugin({ maxEntries: 160, maxAgeSeconds: 90 * 24 * 60 * 60, maxAgeFrom: "last-used" })] }),
   }],
 });

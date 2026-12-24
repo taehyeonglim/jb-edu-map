@@ -3,11 +3,11 @@
 import { useEffect } from "react";
 // Listens for the worker from the moment the page opens.
 import "@/lib/offline/state";
+import { isFont } from "@/lib/offline/files";
 import { savesData } from "@/lib/savesData";
 
 /** The map, its lights and the first look around come first. */
 const SETTLE_MS = 5000;
-const FONTS = "/_next/static/media/";
 
 /** Not while developing. On this computer, other projects may later use the same address and would get this worker. */
 const published = () =>
@@ -17,7 +17,7 @@ const published = () =>
 async function start() {
   await navigator.serviceWorker.register("/offline/sw.js", { scope: "/", updateViaCache: "none" });
   const { active } = await navigator.serviceWorker.ready;
-  const urlsToCache = performance.getEntriesByType("resource").map(({ name }) => name).filter((name) => name.includes(FONTS));
+  const urlsToCache = performance.getEntriesByType("resource").map(({ name }) => name).filter(isFont);
   active?.postMessage({ type: "CACHE_URLS", payload: { urlsToCache } });
 }
 

@@ -83,6 +83,7 @@ Node.js 22.x와 npm 10 이상을 사용합니다. `.nvmrc`가 22를 지정합니
 - 새 배포본의 저장본은 이전 화면을 모두 닫은 다음 방문부터 쓰입니다.
 - 문제가 생기면 `NEXT_PUBLIC_OFFLINE=off`로 재배포합니다. 방문한 기기의 저장본이 지워집니다.
 - 로컬 주소에서는 저장하지 않습니다(E2E 빌드 제외).
+- 저장할 스크립트를 하나도 찾지 못하면 빌드가 `The offline copy has no scripts`로 실패합니다. Next.js가 파일을 두는 폴더를 바꾼 경우이므로 `src/lib/offline/files.ts`를 새 폴더에 맞춥니다.
 
 ## 공유 미리보기
 

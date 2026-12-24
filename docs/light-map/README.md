@@ -76,5 +76,6 @@ deck.gl이 조작·클릭·글자·건물을 맡고, three.js 캔버스가 그 �
 
 - 카메라·높이·빛 수·전환: `tests/unit/world`
 - 켜고 끄기, 저장, 이야기, 오프라인: `e2e/world.spec.ts`, `e2e/save.spec.ts`, `e2e/story.spec.ts`, `e2e/offline.spec.ts`
+- 배포한 주소의 오프라인 저장본: `e2e/deployed-offline.spec.ts` (GitHub Actions의 External verification)
 - 다른 브라우저: `npx playwright test -c playwright.cross-browser.config.ts --project=firefox`(또는 `webkit`)
 - 속도: `MEASURE_GPU=1 npm run perf:measure` ([결과](../UPGRADE_VALIDATION.md))

@@ -29,12 +29,13 @@ const sentBytes = (page) =>
     const sum = (part) =>
       performance
         .getEntriesByType("resource")
-        .filter((r) => new URL(r.name).pathname.startsWith(part))
+        .filter((r) => part.test(new URL(r.name).pathname))
         .reduce((total, r) => total + r.encodedBodySize, 0);
     return {
-      scripts: sum("/_next/static/chunks/"),
-      data: sum("/data/"),
-      scene: sum("/world/"),
+      // Vercel has one more folder: /_next/static/immutable/chunks/.
+      scripts: sum(/^\/_next\/static\/(immutable\/)?chunks\//),
+      data: sum(/^\/data\//),
+      scene: sum(/^\/world\//),
     };
   });
 
