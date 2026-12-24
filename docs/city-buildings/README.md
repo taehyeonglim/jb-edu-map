@@ -11,7 +11,7 @@
 
 ## 건물을 받는 방법
 
-방문자의 브라우저가 VWorld에 직접 묻는다(`src/lib/buildings`). 처음에는 서버의 `/api/buildings/v1/16/{x}/{y}`가 대신 물었는데, 2026-12-24에 새로 만든 Vercel 배포는 코드와 상관없이 VWorld가 서버의 연결을 거절했다([확인한 내용](../UPGRADE_VALIDATION.md#합치기-전에-확인할-것)). 서버의 그 주소와 변수 `VWORLD_BUILDING_KEY`, `VWORLD_BUILDING_DOMAIN`, `BUILDINGS_ENABLED`는 없앴다.
+방문자의 브라우저가 VWorld에 직접 묻는다(`src/lib/buildings`). 처음에는 서버의 `/api/buildings/v1/16/{x}/{y}`가 대신 물었는데, 2026-12-24에 새로 만든 Vercel 배포는 코드와 상관없이 VWorld가 서버의 연결을 거절했다([확인한 내용](../UPGRADE_VALIDATION.md#건물을-받는-방법을-바꾼-이유)). 서버의 그 주소와 변수 `VWORLD_BUILDING_KEY`, `VWORLD_BUILDING_DOMAIN`, `BUILDINGS_ENABLED`는 없앴다.
 
 - **닫힌 iframe:** VWorld의 답에는 다른 사이트의 `fetch`를 허용하는 헤더(CORS)가 없어서 VWorld의 정식 파라미터 `callback`으로 받는다. 그러면 답이 스크립트로 온다. 그 스크립트는 `sandbox="allow-scripts"`인 iframe 안에서만 실행한다. 거기서는 앱의 화면·저장소·쿠키에 닿을 수 없고, CSP가 `api.vworld.kr`의 스크립트 말고는 모든 연결을 막으며, 어느 페이지가 묻는지도 보내지 않는다. 앱은 틀이 보낸 글자만 받아 검사하고 틀을 지운다.
 - **검사:** 전체 페이지 수·건수·중복 ID·도형을 확인한다. 8페이지 또는 전체 20초를 넘으면 실패이며, 일부만 받은 타일은 표시하지 않는다.
