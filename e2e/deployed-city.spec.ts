@@ -1,13 +1,13 @@
 import { test, expect } from "@playwright/test";
 
-test("deployed city API, school selection, both issues and mobile controls", async ({page}) => {
+test("deployed city buildings, school selection, both issues and mobile controls", async ({page}) => {
   const site=process.env.DEPLOYMENT_URL;
   test.skip(!site,"Requires a deployed site URL");
   test.setTimeout(90000);
   const errors: string[]=[];
   page.on("pageerror",error=>errors.push(error.message));
   page.on("response",response=>{
-    if (response.url().includes("/api/buildings/") && response.status() >= 400) errors.push(`Building API ${response.status()}`);
+    if (response.url().includes("api.vworld.kr/req/data") && response.status() >= 400) errors.push(`Buildings ${response.status()}`);
   });
   await page.goto(`${site}/?scene=city&school=B000005959`);
   await expect(page.getByText(/건물 조회:/)).toBeVisible({timeout:30000});

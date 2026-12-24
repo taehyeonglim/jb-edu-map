@@ -455,7 +455,7 @@ export default function DeckMap({
       >
         <OfflineNotice />
         {scene === "city" && !(world.on && zoom < BUILDINGS_HINT_FROM) && (buildings.visible ? online || buildings.fetchedAt : online && !telling) && (
-          <BuildingStatus visible={buildings.visible} fetchedAt={buildings.fetchedAt} incomplete={buildings.incomplete} onRetry={buildings.retry} />
+          <BuildingStatus offered={buildings.offered} visible={buildings.visible} fetchedAt={buildings.fetchedAt} incomplete={buildings.incomplete} onRetry={buildings.retry} />
         )}
       </MapOverlay>
       {gpu.contextLost && <ContextLostNotice onReopen={reopenFlat} />}

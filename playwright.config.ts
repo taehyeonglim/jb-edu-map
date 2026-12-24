@@ -67,8 +67,6 @@ export default defineConfig({
   expect: { timeout: process.env.CI ? 15_000 : 5_000 },
   use: {
     baseURL: BASE_URL,
-    // Requests that go through a service worker escape `page.route`. Only e2e/offline.spec.ts lets it in.
-    serviceWorkers: "block",
     // CI (software-GL runner): emulate prefers-reduced-motion so the app's own
     // reduced-motion path (useCamera/useReducedMotion → transitionDuration 0,
     // layers' `transitions` omitted) makes camera fly-to and layer morphs
@@ -156,13 +154,16 @@ export default defineConfig({
         // still exercises the CI webServer/retries/workers config (Section
         // E's orchestrator ruling) without also inheriting a Linux-only
         // workaround that doesn't apply on this machine.
-        ...(process.env.CI && process.platform === "linux"
-          ? {
-              launchOptions: {
-                args: ["--use-gl=angle", "--use-angle=swiftshader", "--ignore-gpu-blocklist"],
-              },
-            }
-          : {}),
+        launchOptions: {
+          args: [
+            // With --headed, Chromium gives the closed frame that brings the buildings a process of its own,
+            // and its requests would pass `page.route` by and go to VWorld.
+            "--disable-site-isolation-trials",
+            ...(process.env.CI && process.platform === "linux"
+              ? ["--use-gl=angle", "--use-angle=swiftshader", "--ignore-gpu-blocklist"]
+              : []),
+          ],
+        },
       },
     },
   ],

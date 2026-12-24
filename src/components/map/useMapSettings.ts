@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { parseAsStringLiteral, useQueryState } from "nuqs";
 
 import { useReconnects } from "@/lib/offline/state";
+import { VWORLD_KEY } from "@/lib/site";
 import { afterFilterUpdate } from "@/lib/state/filterHistory";
 import { readBasemapPref, writeBasemapPref, type BasemapMode } from "./basemapPref";
 import { readEmdPref, writeEmdPref } from "./emdPref";
@@ -12,9 +13,6 @@ import type { MapOverlayItem } from "./MapOverlay";
 import { SCENE_NAMES, type Scene } from "./scene";
 
 export type SchoolChart = "auto" | "columns" | "dots";
-
-// Inlined at build time. An empty string is the same as no key.
-const VWORLD_KEY = process.env.NEXT_PUBLIC_VWORLD_KEY;
 
 /** What the visitor chose in 지도 설정, and the controls to choose it with. */
 export function useMapSettings({ scene, setScene, sceneChoice, regionMetric }: {

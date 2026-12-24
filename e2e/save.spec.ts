@@ -38,7 +38,7 @@ const look = async (page: Page, url?: string) => {
 };
 
 test("저장한 그림에는 보이는 지도와 출처가 남고, 배경지도는 빠졌다가 화면으로 돌아온다", async ({ page }) => {
-  await page.route("**/api.vworld.kr/**", (route) => route.fulfill({ contentType: "image/png", headers: { "access-control-allow-origin": "*" }, body: TILE }));
+  await page.route("**/api.vworld.kr/req/wmts/**", (route) => route.fulfill({ contentType: "image/png", headers: { "access-control-allow-origin": "*" }, body: TILE }));
   await page.goto("/?scene=flat&region=52110");
   await ready(page);
   await expect.poll(async () => (await look(page)).tiles).toBeGreaterThan(0.2);

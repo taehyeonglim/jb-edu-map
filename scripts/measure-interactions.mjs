@@ -13,7 +13,8 @@ const browser = await chromium.launch(
   gpu
     ? {
         channel: "chromium",
-        args: ["--enable-gpu", "--enable-unsafe-webgpu", "--ignore-gpu-blocklist"],
+        // The last one keeps the frame that brings the buildings within reach of page.route below.
+        args: ["--enable-gpu", "--enable-unsafe-webgpu", "--ignore-gpu-blocklist", "--disable-site-isolation-trials"],
       }
     : {},
 );
@@ -178,32 +179,38 @@ try {
           ),
         }),
       );
-      await page.route("**/api/buildings/**", (route) => {
+      // The route added last is asked first. VWorld answers with a script that calls the function named in the address.
+      await page.route("**/api.vworld.kr/req/data**", (route) => {
         buildingRequests++;
-        return route.fulfill({
-          json: {
-            type: "FeatureCollection",
-            features: [
-              {
-                type: "Feature",
-                id: "measurement-building",
-                properties: { displayHeight: 18, heightSource: "provided" },
-                geometry: {
-                  type: "Polygon",
-                  coordinates: [
-                    [
-                      [127.147, 35.823],
-                      [127.148, 35.823],
-                      [127.148, 35.824],
-                      [127.147, 35.824],
-                      [127.147, 35.823],
-                    ],
-                  ],
-                },
-              },
-            ],
-            metadata: { complete: true, source: "fixture" },
+        const callback = new URL(route.request().url()).searchParams.get("callback");
+        const features = [
+          {
+            type: "Feature",
+            id: "measurement-building",
+            properties: { height: "18" },
+            geometry: {
+              type: "Polygon",
+              coordinates: [
+                [
+                  [127.147, 35.823],
+                  [127.148, 35.823],
+                  [127.148, 35.824],
+                  [127.147, 35.824],
+                  [127.147, 35.823],
+                ],
+              ],
+            },
           },
+        ];
+        const response = {
+          status: "OK",
+          record: { total: "1", current: "1" },
+          page: { total: "1", current: "1" },
+          result: { featureCollection: { type: "FeatureCollection", features } },
+        };
+        return route.fulfill({
+          contentType: "application/javascript",
+          body: `${callback}(${JSON.stringify({ response })})`,
         });
       });
       const start = performance.now();
@@ -242,6 +249,7 @@ try {
           "teachers_total",
       );
       const indicatorMs = performance.now() - switchStart;
+      const firstBuildings = page.waitForRequest("**/api.vworld.kr/req/data**");
       const buildingStart = performance.now();
       await page.evaluate(() => {
         const deck = window.__jbmap.deck;
@@ -261,11 +269,7 @@ try {
           },
         });
       });
-      await page.waitForFunction(() =>
-        performance
-          .getEntriesByType("resource")
-          .some((r) => r.name.includes("/api/buildings/")),
-      );
+      await firstBuildings;
       const buildingRequestMs = performance.now() - buildingStart;
       await page.waitForFunction(() =>
         window.__jbmap.deck.props.layers

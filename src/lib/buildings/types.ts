@@ -11,7 +11,7 @@ export interface BuildingProperties {
 }
 export type BuildingTile = FeatureCollection<Polygon | MultiPolygon, BuildingProperties> & {
   metadata: { source: string; fetchedAt: string; complete: true };
-  byteLength?: number;
+  byteLength: number;
 };
 export function positiveNumber(value: unknown): number | null {
   if (typeof value !== "string" && typeof value !== "number") return null;

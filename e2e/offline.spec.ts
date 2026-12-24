@@ -2,7 +2,7 @@ import { createServer, request as ask } from "node:http";
 import type { AddressInfo } from "node:net";
 import type { APIRequestContext, Page } from "@playwright/test";
 
-import { expect, test } from "./fixtures";
+import { BUILDINGS, buildingsAnswer, expect, test } from "./fixtures";
 
 const ready = (page: Page) => expect(page.locator('[data-labels-ready="true"]')).toBeAttached({ timeout: 20000 });
 const notice = (page: Page) => page.getByRole("status").filter({ hasText: "오프라인입니다" });
@@ -37,7 +37,7 @@ async function borrow(app: string) {
 }
 
 test.describe("한 번 연 지도", () => {
-  test.use({ serviceWorkers: "allow" });
+  test.use({ offlineCopy: true });
 
   test("서버에 닿지 않아도 저장해 둔 것으로 열리고, 그렇다고 알린다", async ({ page, request, baseURL }) => {
     const { address, takeAway } = await borrow(baseURL!);
@@ -95,26 +95,37 @@ test.describe("한 번 연 지도", () => {
   });
 });
 
-test("연결이 돌아오면 배경지도와 건물을 다시 받는다", async ({ page, context }) => {
-  const asked = { roads: 0, buildings: 0 };
-  page.on("request", (request) => {
-    if (request.url().includes("api.vworld.kr")) asked.roads++;
-    if (request.url().includes("/api/buildings/")) asked.buildings++;
+test("연결이 돌아오면 배경지도와 받지 못한 건물을 다시 받는다", async ({ page, context }) => {
+  let roads = 0, spotty = true;
+  const asked: string[] = [], missed: string[] = [];
+  page.on("request", (request) => { if (request.url().includes("api.vworld.kr/req/wmts")) roads++; });
+  await page.route(BUILDINGS, (route) => {
+    const address = route.request().url(), place = new URL(address).searchParams.get("geomFilter")!;
+    asked.push(place);
+    if (!spotty || asked.length % 2) return route.fulfill(buildingsAnswer(address));
+    missed.push(place);
+    return route.abort();
   });
   await page.goto("/?scene=city&region=52110&school=B000005959");
   await ready(page);
-  await expect.poll(() => asked.roads > 0 && asked.buildings > 0, { timeout: 15_000 }).toBe(true);
+  await expect(page.getByText(/일부 건물 정보를 불러오지 못했습니다/)).toBeVisible({ timeout: 15_000 });
   // All that the screen needs has been asked for.
-  let before = { roads: 0, buildings: 0 };
+  let before = 0;
   await expect.poll(async () => {
-    before = { ...asked };
+    before = roads + asked.length;
     await page.waitForTimeout(1500);
-    return asked.roads === before.roads && asked.buildings === before.buildings;
+    return roads + asked.length === before;
   }, { timeout: 20_000 }).toBe(true);
+  const firstRoads = roads;
+  asked.length = 0;
+  spotty = false;
 
   await context.setOffline(true);
   await expect(notice(page)).toBeVisible();
   await context.setOffline(false);
   await expect(notice(page)).toBeHidden();
-  await expect.poll(() => asked.roads > before.roads && asked.buildings > before.buildings, { timeout: 10_000 }).toBe(true);
+  await expect(page.getByText(/일부 건물 정보를 불러오지 못했습니다/)).toBeHidden({ timeout: 10_000 });
+  await expect.poll(() => roads, { timeout: 10_000 }).toBeGreaterThan(firstRoads);
+  // VWorld counts every question: only the missing buildings are asked for again.
+  expect(asked.toSorted()).toEqual(missed.toSorted());
 });

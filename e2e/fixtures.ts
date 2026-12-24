@@ -14,9 +14,30 @@ const PNG_1X1 = Buffer.from(PNG_1X1_BASE64, "base64");
 // browser without a graphics chip. A test that looks at the columns, the density or the dots of that map has to say
 // so, since Firefox and WebKit do use the graphics chip here. `world=gl` switches the lights on everywhere.
 
-/** Stub road tiles so browser tests do not depend on VWorld availability or keys. */
-export const test = base.extend<object>({
-  page: async ({ page }, use) => {
+/** Where the app asks VWorld for buildings. */
+export const BUILDINGS = "**/api.vworld.kr/req/data**";
+/** VWorld's answer to such a question: a script that calls the function named in the address (src/lib/buildings/frame.ts). */
+export function buildingsAnswer(address: string, features: object[] = []) {
+  const count = String(features.length);
+  const response = features.length
+    ? { status: "OK", record: { total: count, current: count }, page: { total: "1", current: "1", size: "1000" }, result: { featureCollection: { type: "FeatureCollection", features } } }
+    : { status: "NOT_FOUND" };
+  return {
+    contentType: "application/javascript;charset=UTF-8",
+    body: `${new URL(address).searchParams.get("callback")}(${JSON.stringify({ response })})`,
+  };
+}
+
+/** Stub VWorld so browser tests do not depend on its availability or on keys. The route added last is asked first. */
+export const test = base.extend<{ offlineCopy: boolean }>({
+  /** Lets the app's service worker in. Requests that go through it escape `page.route`. */
+  offlineCopy: [false, { option: true }],
+  page: async ({ page, offlineCopy }, use) => {
+    // Playwright's own `serviceWorkers: "block"` does this in every frame. In the closed frame that brings the
+    // buildings (src/lib/buildings/frame.ts) it can only fail, and the page would seem to have an error.
+    if (!offlineCopy) await page.addInitScript(() => {
+      if (self === top && navigator.serviceWorker) navigator.serviceWorker.register = () => new Promise(() => {});
+    });
     await page.route("**/api.vworld.kr/**", (route) =>
       route.fulfill({
         status: 200,
@@ -25,9 +46,7 @@ export const test = base.extend<object>({
         body: PNG_1X1,
       }),
     );
-    await page.route("**/api/buildings/**", route => route.fulfill({ json: {
-      type: "FeatureCollection", features: [], metadata: { complete: true, fetchedAt: "2026-09-22T00:00:00Z", source: "test" },
-    } }));
+    await page.route(BUILDINGS, (route) => route.fulfill(buildingsAnswer(route.request().url())));
     // Playwright's own fixture-callback convention — this `use` is the
     // fixture-teardown callback (Playwright's `TestFixture` param), not a
     // React hook; eslint-plugin-react-hooks flags it purely because of the

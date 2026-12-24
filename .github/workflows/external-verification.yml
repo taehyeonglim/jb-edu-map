@@ -23,8 +23,6 @@ jobs:
       LIVE_BUILDINGS: ${{ inputs.target == 'live-local' && '1' || '0' }}
       DEPLOYMENT_URL: ${{ inputs.deployment_url }}
       NEXT_PUBLIC_VWORLD_KEY: ${{ secrets.NEXT_PUBLIC_VWORLD_KEY }}
-      VWORLD_BUILDING_KEY: ${{ secrets.VWORLD_BUILDING_KEY }}
-      VWORLD_BUILDING_DOMAIN: ${{ secrets.VWORLD_BUILDING_DOMAIN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -36,13 +34,13 @@ jobs:
           TARGET: ${{ inputs.target }}
         run: |
           if [ "$TARGET" = "live-local" ]; then
-            test -n "$NEXT_PUBLIC_VWORLD_KEY" && test -n "$VWORLD_BUILDING_KEY" || { echo 'Configure VWorld secrets before live verification.'; exit 1; }
+            test -n "$NEXT_PUBLIC_VWORLD_KEY" || { echo 'Configure the VWorld secret before live verification.'; exit 1; }
           else
             node -e 'const u = new URL(process.env.DEPLOYMENT_URL); if (u.protocol !== "https:") throw new Error("Use an HTTPS deployment URL");'
           fi
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      - name: Verify real building API
+      - name: Verify real buildings
         if: inputs.target == 'live-local'
         run: npm run e2e -- e2e/city-buildings-live.spec.ts --workers=1
       - name: Verify existing deployment

@@ -12,12 +12,9 @@ Node.js 22.x와 npm 10 이상을 사용합니다. `.nvmrc`가 22를 지정합니
 
 | 변수 | 용도 | 기본값 / 미설정 시 동작 |
 | --- | --- | --- |
-| `NEXT_PUBLIC_VWORLD_KEY` | 브라우저 배경지도 키 | 배경 타일 없이 경계·학교·통계 표시 |
-| `VWORLD_BUILDING_KEY` | 서버의 VWorld 건물 조회 키 | 건물 API 503, 기본 지도 계속 사용 |
-| `VWORLD_BUILDING_DOMAIN` | 건물 키에 등록한 도메인 | VWorld 키 설정에 맞춰 지정 |
-| `BUILDINGS_ENABLED` | 서버 건물 API 활성화 | `false`일 때 API 503 |
+| `NEXT_PUBLIC_VWORLD_KEY` | 브라우저가 배경지도와 건물을 받을 때 쓰는 VWorld 키 | 도로 지도와 건물 없이 경계·학교·통계 표시 |
 | `NEXT_PUBLIC_BUILDINGS_ENABLED` | 화면 건물 레이어 활성화 | `false`이면 건물 요청 안 함 |
-| `NEXT_PUBLIC_SITE_URL` | 공유 미리보기의 공개 주소 | `https://jb-edu-map.vercel.app` |
+| `NEXT_PUBLIC_SITE_URL` | 공유 미리보기의 공개 주소. 건물을 요청할 때 VWorld에도 보내므로 키에 등록한 주소와 같아야 함 | `https://jb-edu-map.vercel.app` |
 | `NEXT_PUBLIC_EDU_MAP_PROFILE` | 화면 지역 profile | `jeonbuk` |
 | `EDU_MAP_PROFILE` | 파이프라인 지역 profile | 공개 profile 변수 또는 `jeonbuk`; `--profile` 우선 |
 | `NEXT_PUBLIC_MAP_FX` | 빛 화면과 지도 부가 효과 | `off`이면 빛 화면 대신 이전 입체 지도 |
@@ -26,13 +23,13 @@ Node.js 22.x와 npm 10 이상을 사용합니다. `.nvmrc`가 22를 지정합니
 | `ASK_MODEL` | 질문에 답하는 모델 | `claude-opus-5-6` |
 | `ASK_EFFORT` | 답하기 전에 생각하는 정도(`low`, `medium`, `high`, `xhigh`, `max`) | `medium` |
 
-`NEXT_PUBLIC_*` 값은 빌드 시 브라우저 코드에 들어갑니다. 서버용 건물 키와 Claude API 키에는 이 접두사를 붙이지 않습니다. 공개 설정을 변경했다면 재빌드합니다. `ANTHROPIC_API_KEY`도 넣거나 뺀 뒤에 재빌드해야 버튼이 나타나거나 사라집니다. 첫 페이지를 빌드할 때 만들기 때문입니다. `NEXT_PUBLIC_E2E`는 Playwright 전용이며 배포 환경에는 설정하지 않습니다.
+`NEXT_PUBLIC_*` 값은 빌드 시 브라우저 코드에 들어갑니다. Claude API 키에는 이 접두사를 붙이지 않습니다. 공개 설정을 변경했다면 재빌드합니다. `ANTHROPIC_API_KEY`도 넣거나 뺀 뒤에 재빌드해야 버튼이 나타나거나 사라집니다. 첫 페이지를 빌드할 때 만들기 때문입니다. `NEXT_PUBLIC_E2E`는 Playwright 전용이며 배포 환경에는 설정하지 않습니다.
 
 ## 배포 (Vercel)
 
 1. Vercel 대시보드에서 "Add New Project" → 이 저장소(GitHub)를 import 합니다.
 2. 빌드 설정은 기본값을 그대로 씁니다 — Framework Preset이 자동으로 "Next.js"로 인식되고, Build Command(`next build` = `npm run build`)·Output Directory·Install Command(`npm ci`) 모두 손댈 필요가 없습니다. Node.js 버전은 Vercel이 `package.json`의 `engines.node`(프로젝트 설정에서도 지정 가능)를 기준으로 선택합니다 — `.nvmrc`는 로컬 `nvm use` 전용이며 Vercel은 이를 읽지 않습니다.
-3. 배경 도로지도를 표시하려면 `NEXT_PUBLIC_VWORLD_KEY`를 설정합니다. 키가 없어도 학교·경계·통계 기능은 동작합니다. 지표·경계·학교 데이터는 저장소의 `public/data/` 정적 파일을 사용합니다. 입체 지도가 기본이며 지도 설정에서 평면 지도도 선택할 수 있습니다.
+3. 배경 도로지도와 건물을 표시하려면 `NEXT_PUBLIC_VWORLD_KEY`를 설정합니다. 키가 없어도 학교·경계·통계 기능은 동작합니다. 지표·경계·학교 데이터는 저장소의 `public/data/` 정적 파일을 사용합니다. 입체 지도가 기본이며 지도 설정에서 평면 지도도 선택할 수 있습니다.
    - 발급: [브이월드 오픈API](https://www.vworld.kr/dev/v4dv_openapireferrer_s001.do)에서 무료로 키를 발급받고, 사용할 배포 도메인(예: `xxx.vercel.app`, 커스텀 도메인)을 인증키 관리에 등록합니다.
    - Vercel 프로젝트 설정 → Environment Variables 에 `NEXT_PUBLIC_VWORLD_KEY`를 추가합니다(Production/Preview 모두 필요하면 각각 등록). `vercel env add NEXT_PUBLIC_VWORLD_KEY production` 로도 등록할 수 있습니다.
    - 로컬 개발은 `.env.local`(`.gitignore`됨 — 커밋되지 않음)에 같은 키를 넣으면 됩니다.
@@ -140,11 +137,11 @@ npx playwright install chromium
 npm run e2e -- --workers=1
 ```
 
-일반 CI는 배경지도·건물 API 응답을 fixture로 대체합니다. 데이터 요청 실패 후 재시도, WebGL 미지원·실행 중 손실, 표 대체 화면의 학교 상세, 건물 API 실패 후 재시도를 포함합니다.
+일반 CI는 VWorld의 배경지도와 건물 응답을 fixture로 대체합니다. 데이터 요청 실패 후 재시도, WebGL 미지원·실행 중 손실, 표 대체 화면의 학교 상세, 건물 요청 실패 후 재시도를 포함합니다.
 
 Chromium·Firefox·WebKit의 선택 검사 설정은 `playwright.cross-browser.config.ts`입니다. 브라우저 설치와 대상 시나리오를 포함한 재현 명령은 [전체 검수 기록](FULL_REVIEW.md)에 있습니다. 기본 자료와 교육문제 자료는 앱을 열 때 조건부 재검증하므로 이전 배포의 브라우저 캐시와 새 자료가 섞이지 않도록 합니다.
 
-실제 API와 배포 주소 검사는 GitHub Actions의 **External verification**을 수동 실행합니다. `live-local`은 저장소 secrets `NEXT_PUBLIC_VWORLD_KEY`, `VWORLD_BUILDING_KEY`, 필요 시 `VWORLD_BUILDING_DOMAIN`을 사용합니다. `deployment`는 이미 배포된 사이트의 URL을 입력합니다. 이 워크플로는 사이트를 배포하지 않습니다.
+실제 VWorld와 배포 주소 검사는 GitHub Actions의 **External verification**을 수동 실행합니다. `live-local`은 저장소 secret `NEXT_PUBLIC_VWORLD_KEY`를 사용합니다. `deployment`는 이미 배포된 사이트의 URL을 입력합니다. 이 워크플로는 사이트를 배포하지 않습니다.
 
 로컬에서 실제 건물을 검증하려면 환경변수를 불러온 뒤 `LIVE_BUILDINGS=1 npm run e2e -- e2e/city-buildings-live.spec.ts --workers=1`을 실행합니다. 배포 주소 검사는 `DEPLOYMENT_URL=https://example.com npm run e2e -- 'e2e/deployed-.*.spec.ts' --workers=1`로 실행합니다. 키는 명령 기록에 직접 넣지 않습니다.
 
@@ -152,7 +149,7 @@ Chromium·Firefox·WebKit의 선택 검사 설정은 `playwright.cross-browser.c
 
 - 빛 화면이 나타나지 않고 점이나 밀도 지도가 보이면 그 브라우저의 하드웨어 가속이 꺼져 있는지 확인합니다. 브라우저 콘솔의 `city scene unavailable`은 자료나 그래픽 장치의 오류입니다.
 - 확대해도 도로 지도가 나오지 않으면 VWorld 도메인 등록과 키를 확인합니다. 잘못된 키도 HTTP 200 XML 오류를 반환할 수 있습니다.
-- 건물은 입체 모드의 근접 확대에서 표시합니다. 키 미설정·서버 비활성화와 외부 API 실패를 구분하고 화면의 재시도 안내를 확인합니다. 건물이 나오지 않으면 `/api/buildings/v1/16/55912/25776`을 직접 엽니다. 503은 키가 없거나 꺼 둔 것이고, 502는 `code`가 이유를 말합니다. `INCORRECT_KEY`는 `VWORLD_BUILDING_DOMAIN`이 없거나 키에 등록한 도메인과 다를 때, `INVALID_KEY`는 키가 틀렸을 때 나옵니다. `ECONNRESET`과 `HTTP_`로 시작하는 값은 VWorld가 연결을 끊거나 오류를 돌려준 것입니다.
+- 건물은 입체 모드의 근접 확대에서 표시합니다. 키가 없으면 건물에 관한 안내도 나오지 않습니다. `일부 건물 정보를 불러오지 못했습니다`가 나오면 브라우저 개발자 도구의 네트워크에서 `req/data`를 찾아 답을 봅니다. 답에 든 `code`가 이유입니다. `INCORRECT_KEY`는 `NEXT_PUBLIC_SITE_URL`이 키에 등록한 주소와 다를 때, `INVALID_KEY`는 키가 틀렸을 때 나옵니다. 답이 없으면 VWorld에 닿지 못한 것입니다.
 - 지도 그래픽 오류에서는 표 화면으로 학교 상세와 통계에 접근하고 평면 복구를 시도합니다.
 - 데이터 갱신 안내가 계속되면 manifest와 지표 파일의 배포 일치 여부를 확인합니다.
 

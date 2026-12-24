@@ -73,9 +73,8 @@ npm run dev
 cp .env.example .env.local
 ```
 
-- `NEXT_PUBLIC_VWORLD_KEY`: 브라우저 배경지도 키. 없으면 경계·학교·통계를 표시합니다.
-- `VWORLD_BUILDING_KEY`, `VWORLD_BUILDING_DOMAIN`: 서버의 건물 조회 키와 등록 도메인.
-- `NEXT_PUBLIC_SITE_URL`: 배포 시 실제 공개 주소. 예시 파일의 localhost를 배포 주소로 변경합니다.
+- `NEXT_PUBLIC_VWORLD_KEY`: 브라우저가 배경지도와 근접 건물을 받을 때 쓰는 VWorld 키. 없으면 경계·학교·통계를 표시합니다.
+- `NEXT_PUBLIC_SITE_URL`: 배포 시 실제 공개 주소. 예시 파일의 localhost를 배포 주소로 변경합니다. 건물을 요청할 때 VWorld에도 보내므로 키에 등록한 주소와 같아야 합니다.
 - `NEXT_PUBLIC_EDU_MAP_PROFILE`: 지역 profile, 기본 `jeonbuk`.
 - `ANTHROPIC_API_KEY`: `지도에게 묻기`를 켤 때만 넣는 서버용 키. 없으면 버튼이 나타나지 않습니다. 질문할 때마다 비용이 듭니다.
 
@@ -103,7 +102,7 @@ Next.js App Router, React, TypeScript를 사용합니다. 지도의 조작과 �
 | `npm run social:build` | 아이콘 생성 |
 | `npm run perf:measure` | 실행 중인 서버의 탐색 성능 측정 |
 
-GitHub Actions는 push·PR마다 문서·데이터·타입·lint·단위 테스트·빌드와 기본 E2E를 검사합니다. 실제 건물 API와 배포 주소는 **External verification** 수동 워크플로로 검증합니다. 실행 조건과 제한은 [운영 안내](docs/OPERATIONS.md), 검증 결과는 [업그레이드 검증 기록](docs/UPGRADE_VALIDATION.md)과 [전체 검수 기록](docs/FULL_REVIEW.md)을 참고하세요.
+GitHub Actions는 push·PR마다 문서·데이터·타입·lint·단위 테스트·빌드와 기본 E2E를 검사합니다. 실제 VWorld 건물과 배포 주소는 **External verification** 수동 워크플로로 검증합니다. 실행 조건과 제한은 [운영 안내](docs/OPERATIONS.md), 검증 결과는 [업그레이드 검증 기록](docs/UPGRADE_VALIDATION.md)과 [전체 검수 기록](docs/FULL_REVIEW.md)을 참고하세요.
 
 ## 데이터와 해석
 

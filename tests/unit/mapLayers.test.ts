@@ -16,7 +16,7 @@ const layers = (input: Partial<MapLayersInput>) => {
   const all: MapLayersInput = {
     indicatorId: "students_total", metric: buildMapMetric(bundle, "students_total", null, null), regions: bundle.regions, selectedCode: null, compareCode: null,
     schools: [], highlightedSchoolId: null, issueModel: null, schoolFacts: null, emphasizeZero: false,
-    basemap: "night", basemapLayer: makeBasemapLayer("key", "night"), buildingLayer: makeBuildingLayer({ mobile: false, issueActive: false, retry: 0, onStatus() {} }),
+    basemap: "night", basemapLayer: makeBasemapLayer("key", "night"), buildingLayer: makeBuildingLayer({ mobile: false, issueActive: false, retry: 0, source: () => Promise.reject(new Error("not asked")), onStatus() {} }),
     emd: null, densityVisible: false, columnsVisible: false, pointsVisible: false, sizedPoints: true, heightOfSchool: () => 0, world: null, mobile: false, labels: null, ownOnly: false,
     onRegionClick() {}, onSchoolClick() {}, ...input,
   };
@@ -35,7 +35,7 @@ it.each([["plain", null], ["city", { zoom: 15, ready: true, raised: true, roads:
 });
 
 it("can put the same buildings on the map again after a picture", () => {
-  const buildingLayer = makeBuildingLayer({ mobile: false, issueActive: false, retry: 0, onStatus() {} });
+  const buildingLayer = makeBuildingLayer({ mobile: false, issueActive: false, retry: 0, source: () => Promise.reject(new Error("not asked")), onStatus() {} });
   const drawn = [false, true, false].map((ownOnly) => layers({ buildingLayer, ownOnly }).find(({ id }) => id === buildingLayer.id));
   // deck.gl cannot take back a layer object that it has dropped, so it always gets a copy.
   expect(new Set([buildingLayer, ...drawn]).size).toBe(4);
