@@ -211,9 +211,8 @@
 .cyber-save-head { display: flex; align-items: center; justify-content: space-between; padding: 2px 4px 2px 16px; }
 .cyber-save-head h2 { font-size: 15px; font-weight: 700; }
 .cyber-save .cyber-save-head button { width: 44px; height: 44px; color: var(--color-ink-muted); }
-.cyber-save-stage { display: grid; place-items: center; margin-inline: 16px; }
-/* As large as the picture will be, so that nothing moves when it arrives. */
-.cyber-save-stage[data-empty="true"] { aspect-ratio: 100vw / 100vh; max-height: min(60dvh, 560px); background: rgba(67,207,224,.04); }
+.cyber-save-stage { display: grid; place-items: center; width: calc(100% - 32px); max-height: min(60dvh, 560px); margin-inline: auto; }
+.cyber-save-stage[data-empty="true"] { background: rgba(67,207,224,.04); }
 .cyber-save-stage > * { display: block; max-width: 100%; max-height: min(60dvh, 560px); outline: 1px solid var(--color-line); }
 .cyber-save-facts { display: flex; justify-content: space-between; gap: 12px; min-height: 34px; padding: 8px 16px 0; color: var(--color-ink-muted); font-size: 11px; }
 .cyber-save-facts [role="status"] { color: var(--color-accent-text); }

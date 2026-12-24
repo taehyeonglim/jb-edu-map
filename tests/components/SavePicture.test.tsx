@@ -133,6 +133,15 @@ describe("a picture of the map", () => {
     Reflect.deleteProperty(navigator, "canShare");
   });
 
+  it("keeps the place of 보내기 while the picture is made", async () => {
+    Object.assign(navigator, { canShare: ({ files }: ShareData) => !!files?.length });
+    await open();
+    expect(button("보내기")).toBeDisabled();
+    await draw(800);
+    await waitFor(() => expect(button("보내기")).toBeEnabled());
+    Reflect.deleteProperty(navigator, "canShare");
+  });
+
   it("is also found by name", async () => {
     await openDashboard("");
     await userEvent.keyboard("{Meta>}k{/Meta}");

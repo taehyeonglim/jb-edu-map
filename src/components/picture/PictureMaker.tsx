@@ -23,7 +23,7 @@ const save = ({ blob, width, height }: Shot, name: string, words: string, format
   file: new File([blob], name, { type: blob.type }), url: URL.createObjectURL(blob), words,
   facts: `${format} · ${width}×${height} · ${megabytes(blob.size)}`,
 });
-const canSend = (saved: Saved | null) => !!saved && !!(navigator as Partial<Navigator>).canShare?.({ files: [saved.file] });
+const canSend = (file: File) => !!(navigator as Partial<Navigator>).canShare?.({ files: [file] });
 
 function useSaved() {
   const [saved, setSaved] = useState<Saved | null>(null);
@@ -39,6 +39,9 @@ export default function PictureMaker({ onShoot, captionOf, onFilming, onClose }:
   const [said, setSaid] = useState("그림 만드는 중…");
   const [problem, setProblem] = useState<string | null>(null);
   const [type] = useState(() => filmType());
+  // Both are known before there is a picture, so that nothing moves when it arrives. It has the shape of the window.
+  const [sends] = useState(() => canSend(new File(["x"], "map.png", { type: "image/png" })));
+  const [shape] = useState(() => innerWidth / innerHeight);
   const latest = useRef({ year, captionOf });
   useLayoutEffect(() => { latest.current = { year, captionOf }; });
 
@@ -103,7 +106,7 @@ export default function PictureMaker({ onShoot, captionOf, onFilming, onClose }:
         <h2>지도 저장</h2>
         <button type="button" aria-label="닫기" onClick={onClose}>✕</button>
       </div>
-      <div className="cyber-save-stage" data-empty={!shown}>
+      <div className="cyber-save-stage" data-empty={!shown} style={{ aspectRatio: shape }}>
         {film ? <video key={film.url} src={film.url} aria-label={film.words} controls autoPlay loop muted playsInline />
           // eslint-disable-next-line @next/next/no-img-element -- made on this page, so there is nothing to optimize
           : image && <img src={image.url} alt={image.words} />}
@@ -114,7 +117,7 @@ export default function PictureMaker({ onShoot, captionOf, onFilming, onClose }:
         <button type="button" disabled={!image} data-main={!film} onClick={keep(image, "이미지를 저장했습니다.")}>이미지 저장</button>
         {film ? <button type="button" data-main="true" onClick={keep(film, "영상을 저장했습니다.")}>영상 저장</button>
           : <button type="button" disabled={!image || !!noFilm} aria-describedby="save-film-hint" onClick={startFilm}>영상 만들기</button>}
-        {canSend(shown) && <button type="button" onClick={send}>보내기</button>}
+        {sends && <button type="button" disabled={!shown || !canSend(shown.file)} onClick={send}>보내기</button>}
       </div>
       <p className="cyber-save-hint">
         {!film && <span id="save-film-hint">{noFilm ?? `영상은 ${years[0]}년부터 ${years[years.length - 1]}년까지 차례로 보여주며 ${Math.round(filmPlan(years).ms / 1000)}초입니다. `}</span>}

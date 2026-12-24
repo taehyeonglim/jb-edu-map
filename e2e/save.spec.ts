@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test";
+import type { Locator, Page } from "@playwright/test";
 
 import { expect, test } from "./fixtures";
 
@@ -129,3 +129,26 @@ test("저장 창의 버튼은 작은 화면에서도 모두 보인다", async ({
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   }
 });
+
+for (const [width, height] of [[1440, 900], [390, 844], [844, 390]]) {
+  test(`${width}×${height}에서 그림이 가운데 나오고, 그때 지도 저장의 버튼은 움직이지 않는다`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/?world=0");
+    await ready(page);
+    // The place of the first button in every frame, without the movement with which the window itself opens.
+    const places = await page.evaluateHandle(() => {
+      const places = new Set<number>();
+      (function look() {
+        const button = document.querySelector<HTMLElement>(".cyber-save-actions button"), window = button?.closest("dialog");
+        if (button && window) places.add(window.offsetTop + button.offsetTop);
+        requestAnimationFrame(look);
+      })();
+      return places;
+    });
+    await open(page);
+    await expect.poll(() => dialog(page).getByRole("img").evaluate((image) => image.clientHeight)).toBeGreaterThan(100);
+    expect(await places.evaluate((places) => [...places])).toHaveLength(1);
+    const middle = async (part: Locator) => { const box = (await part.boundingBox())!; return box.x + box.width / 2; };
+    expect(Math.abs(await middle(dialog(page).getByRole("img")) - await middle(dialog(page)))).toBeLessThan(1);
+  });
+}
