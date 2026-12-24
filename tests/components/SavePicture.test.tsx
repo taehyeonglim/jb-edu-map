@@ -191,7 +191,8 @@ describe("a film of the years", () => {
 
   it("stops without a trace when it is cancelled", async () => {
     const { address } = await film();
-    await waitFor(() => expect(address().get("year")).toBe("2022"));
+    await waitFor(() => expect(within(dialog()).getByRole("status")).toHaveTextContent("2022년"));
+    expect(address().get("year")).toBe("2022");
     await draw(4000);
     await userEvent.click(button("취소"));
     await waitFor(() => expect(address().get("year")).toBeNull());

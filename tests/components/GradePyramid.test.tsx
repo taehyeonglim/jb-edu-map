@@ -75,7 +75,8 @@ it("has the same numbers as a table", async () => {
 it("offers another try when the file does not come", async () => {
   let broken = true;
   await open("", null, { [GRADES_URL]: async () => broken ? new Response("", { status: 500 }) : new Response(readFileSync(`public${GRADES_URL}`)) });
+  const again = await screen.findByRole("button", { name: "다시 시도" });
   broken = false;
-  await userEvent.click(await screen.findByRole("button", { name: "다시 시도" }));
+  await userEvent.click(again);
   expect(await rows()).toHaveLength(12);
 });

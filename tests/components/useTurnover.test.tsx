@@ -73,6 +73,6 @@ describe("꺼진 빛과 켜진 빛", () => {
     release();
     await open({}, "?year=2022");
     await waitFor(() => expect(requests).toContain(HISTORY_URL));
-    expect(said()).toBeNull();
+    await waitFor(() => expect(said()).toBeNull());
   });
 });

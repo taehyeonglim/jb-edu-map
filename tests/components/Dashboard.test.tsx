@@ -54,7 +54,7 @@ it("keeps the students behind a change that has no year of its own", async () =>
 
 it("shows the grades of the chosen survey under the number of students", async () => {
   await open("?year=2025&view=statistics");
-  expect(await within(panel()).findByRole("region", { name: "학년별 학생수 · 전북 전체" })).toHaveTextContent("초1 9,901명");
+  await waitFor(() => expect(within(panel()).getByRole("region", { name: "학년별 학생수 · 전북 전체" })).toHaveTextContent("초1 9,901명"));
 });
 
 it("saves the chosen survey, not the newest one", async () => {
