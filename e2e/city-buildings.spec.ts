@@ -39,6 +39,8 @@ test("city tiles are gated, reused, non-pickable and recover from failures", asy
   await page.getByRole("radio",{name:"평면 지도"}).click();
   await expect(page).toHaveURL(/scene=flat/);
   await expect.poll(() => page.evaluate(() => (window.__jbmap!.deck.getViewports()[0] as WebMercatorViewport).pitch)).toBe(0);
+  // The layer goes with the next picture, which a slow computer takes long to draw. Until then it may still ask.
+  await expect.poll(() => page.evaluate(() => (window.__jbmap!.deck as unknown as {layerManager:{getLayers:()=>{id:string}[]}}).layerManager.getLayers().filter(l=>l.id.startsWith("buildings-")).length)).toBe(0);
   const flatRequests=requests;
   await move(page,17,127.15);
   await page.waitForTimeout(300);
