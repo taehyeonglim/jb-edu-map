@@ -22,6 +22,9 @@ const nextConfig: NextConfig = {
   // Vercel 모두 이 헤더를 public/ 정적 파일 응답에도 그대로 적용한다.
   async headers() {
     return [
+      // A script of VWorld's runs in a closed frame (src/lib/buildings/frame.ts). Without this it could open any site in
+      // there. The app has no other frames; vercel.live is Vercel's toolbar on previews.
+      { source: "/:path*", headers: [{ key: "Content-Security-Policy", value: "frame-src https://vercel.live" }] },
       {
         source: "/data/:path*",
         headers: [

@@ -118,6 +118,19 @@ test("the script that brings the buildings can reach nothing, and is not told wh
   await expect(page.locator("iframe")).toHaveCount(0);
 });
 
+test("the script that brings the buildings cannot turn its frame into another site", async ({ page }) => {
+  let elsewhere = 0, asked = 0;
+  await page.route("https://elsewhere.example/**", (route) => { elsewhere++; return route.fulfill({ contentType: "text/html", body: "" }); });
+  // The first one leaves without a word, so nothing takes its frame away. The others answer as usual.
+  await page.route(BUILDINGS, (route) => route.fulfill(asked++ ? buildingsAnswer(route.request().url()) : {
+    contentType: "application/javascript", body: 'document.currentScript.onload = null; location.href = "https://elsewhere.example/";',
+  }));
+  await page.goto("/?scene=city&region=52110&school=B000005959");
+  await expect(page.getByText(/건물 조회:/)).toBeVisible({ timeout: 20000 });
+  await page.waitForTimeout(1000);
+  expect(elsewhere).toBe(0);
+});
+
 for (const [what, answer] of [
   ["an error page", { contentType: "text/xml", body: '<?xml version="1.0"?><ServiceExceptionReport/>' }],
   ["an answer without the call", { contentType: "application/json", body: '{"response":{"status":"OK"}}' }],

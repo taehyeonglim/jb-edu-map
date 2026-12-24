@@ -6,8 +6,9 @@ const MOST = 16 * 1024 * 1024;
 /**
  * VWorld does not let a page read its building data (it sends no CORS header). It offers them as a script that calls a
  * function instead. A script from another server could do anything on this page, so each one gets a frame that may run
- * scripts and nothing else: from in there it reaches neither the page and what the page has stored, nor any server but
- * VWorld. All that comes out is text.
+ * scripts and nothing else. From in there it does not reach the page or what the page has stored, and it can load nothing
+ * but VWorld's scripts. `frame-src` in next.config.ts keeps it from opening another site in the frame. All that comes out
+ * is text.
  */
 export const askInFrame: Ask = (address, signal) => new Promise((resolve, reject) => {
   signal.throwIfAborted();
