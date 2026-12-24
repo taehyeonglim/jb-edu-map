@@ -38,3 +38,19 @@ test("switching the indicator updates the legend, with no console errors", async
 
   expect(consoleErrors).toEqual([]);
 });
+
+for (const [width, height] of [[1920, 1080], [1440, 900], [1280, 720], [1024, 768], [390, 844]]) {
+  test(`전체 지표 메뉴가 ${width}×${height}에서 잘리지 않고 폭을 다 쓴다`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    await page.goto("/?world=0");
+    await page.getByRole("button", { name: /^전체 지표/ }).click();
+    const menu = page.getByRole("dialog", { name: "전체 지표 선택" });
+    await expect(menu).toBeVisible();
+    const box = (await menu.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    expect(box.y + box.height).toBeLessThanOrEqual(height);
+    const ends = await menu.getByRole("radio").evaluateAll((radios) => radios.map((radio) => radio.closest("div")!.getBoundingClientRect().right));
+    expect(box.x + box.width - Math.max(...ends)).toBeLessThan(30);
+  });
+}
