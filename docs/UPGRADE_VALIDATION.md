@@ -4,12 +4,21 @@
 
 ## 2026-12: 빛의 전북
 
-기준 소스는 브랜치 `feat/world`의 `fb87866`이며 아직 배포하지 않았습니다. 바뀐 내용은 [CHANGELOG](../CHANGELOG.md), 구조와 이유는 [설계 문서](light-map/README.md)에 있습니다.
+기준 소스는 브랜치 `feat/world`의 `fb87866`이며 운영에는 아직 배포하지 않았습니다. 그 뒤에 바뀐 코드는 건물 요청이 실패했을 때의 응답뿐입니다. 바뀐 내용은 [CHANGELOG](../CHANGELOG.md), 구조와 이유는 [설계 문서](light-map/README.md)에 있습니다.
+
+### 합치기 전에 확인할 것
+
+**이 브랜치의 Vercel 미리보기에서는 건물이 나오지 않습니다.** 학교 근처까지 확대하면 `일부 건물 정보를 불러오지 못했습니다`가 뜹니다. 건물 말고 지도, 빛, 통계는 정상입니다.
+
+- VWorld가 연결을 끊거나(`ECONNRESET`) 오류를 돌려줍니다. 2026-12-24에 올린 미리보기 네 개에서 건물 타일을 38번 요청해 모두 실패했습니다.
+- 같은 때 운영(10월 4일 배포)과 10월 10일의 미리보기에서는 12번 모두 받았습니다. 셋 다 서울(`icn1`)에서 실행되고 VWorld에 요청하는 코드는 같습니다. 이 브랜치를 개발용 컴퓨터에서 실행하면 건물이 나옵니다.
+- 이 브랜치 때문인지, 지금 새로 배포하면 어떤 코드든 그런지는 아직 모릅니다. 운영 코드(`b59a6aa`)를 그대로 다시 배포해 보면 갈립니다.
+- 모르는 채로 합치면 운영에서도 건물이 사라질 수 있습니다.
 
 ### 환경과 확인 범위
 
 - macOS(Apple M3 Max), Node.js 24.21.0, npm lockfile 기반 설치.
-- 단위·컴포넌트 테스트 1,658개, 타입 검사, lint, 데이터 검증, 문서 링크 검사를 통과했습니다.
+- 단위·컴포넌트 테스트 1,663개, 타입 검사, lint, 데이터 검증, 문서 링크 검사를 통과했습니다.
 - `.env` 파일이 없는 소스 복사본을 프로덕션으로 빌드해 세 브라우저에서 전체 E2E를 실행했습니다. VWorld 도로 지도와 건물, Claude의 답은 시험용 응답으로 대신했습니다. 아래 표가 그 결과입니다.
 - GitHub Actions(Ubuntu, Node.js 22)의 [첫 실행](https://github.com/taehyeonglim/jb-edu-map/actions/runs/51504190914)은 `8699ecc`에서 했습니다. E2E 194개 중 193개가 바로 통과했고, 이야기 테스트 하나는 재시도에서 통과했습니다. 원인은 아래에 적은 nuqs였고 `50a4c94`에서 고쳤습니다. 고친 뒤의 [push 실행](https://github.com/taehyeonglim/jb-edu-map/actions/runs/51509125105)과 [PR 실행](https://github.com/taehyeonglim/jb-edu-map/actions/runs/51509132722)에서는 `c3c53dc`의 194개가 모두 재시도 없이 통과했습니다. 그 뒤의 결과는 [실행 목록](https://github.com/taehyeonglim/jb-edu-map/actions?query=branch%3Afeat%2Fworld)에 있습니다.
 

@@ -24,8 +24,9 @@ export async function GET(request: Request, context: { params: Promise<{ z: stri
     const known = ["Building source invalid JSON","Building source invalid key", "Building source invalid domain", "Building source HTTP failure", "Building source unavailable", "Incomplete building source", "Invalid building geometry", "Repeated building page"];
     const reason = error instanceof Error && known.includes(error.message) ? error.message
       : error instanceof Error && error.name === "TimeoutError" ? "timeout" : "transport";
-    const thrown = error as { code?: string; cause?: { code?: string } } | undefined;
-    const code = CODES.find((one) => one === thrown?.code || one === thrown?.cause?.code);
+    const thrown = error as { code?: unknown; cause?: { code?: unknown } } | undefined;
+    const given = String(thrown?.code ?? thrown?.cause?.code);
+    const code = CODES.includes(given) || /^HTTP_\d{3}$/.test(given) ? given : undefined;
     const redact = (message: string) => message.replaceAll(key, "[redacted]").replaceAll(encodeURIComponent(key), "[redacted]").replace(/https?:\/\/\S+/g, "[upstream]").slice(0, 240);
     console.warn("Building tile unavailable", { reason,
       detail: error instanceof Error ? redact(error.message) : undefined,

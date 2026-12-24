@@ -18,7 +18,7 @@ export async function fetchBuildingTile(x: number, y: number, options: {
     const params = new URLSearchParams({ service: "data", request: "GetFeature", version: "2.0", data: "LT_C_BLDGINFO", format: "json", crs: "EPSG:4326", size: "1000", page: String(page), geometry: "true", attribute: "true", key: options.key, geomFilter: `BOX(${bounds[0]},${bounds[1]},${bounds[2]},${bounds[3]})` });
     if (options.domain) params.set("domain", options.domain);
     const response = await (options.fetcher ?? fetchVworldPage)(`https://api.vworld.kr/req/data?${params}`, { signal, cache: "no-store", headers: options.domain ? { Referer: options.domain } : undefined });
-    if (!response.ok) throw new Error("Building source HTTP failure");
+    if (!response.ok) throw new Error("Building source HTTP failure", { cause: { code: `HTTP_${response.status}` } });
     let body;
     try { body = await response.json(); } catch { throw new Error("Building source invalid JSON"); }
     const source = body?.response;

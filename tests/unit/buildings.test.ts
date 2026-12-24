@@ -71,6 +71,7 @@ describe("building contract", () => {
   it.each([
     ["VWorld refuses the domain", () => Promise.resolve(Response.json({ response: { status: "ERROR", error: { code: "INCORRECT_KEY", text: "private-test-credential" } } })), { reason: "Building source unavailable", code: "INCORRECT_KEY" }],
     ["VWorld does not know the key", () => Promise.resolve(Response.json({ response: { status: "ERROR", error: { code: "INVALID_KEY" } } })), { reason: "Building source invalid key", code: "INVALID_KEY" }],
+    ["VWorld answers with an error page", () => Promise.resolve(new Response(null, { status: 403 })), { reason: "Building source HTTP failure", code: "HTTP_403" }],
     ["the connection breaks", () => Promise.reject(Object.assign(new Error("read ECONNRESET https://api.vworld.kr/req/data?key=private-test-credential"), { code: "ECONNRESET" })), { reason: "transport", code: "ECONNRESET" }],
     ["the cause is not one it knows", () => Promise.reject(Object.assign(new Error("private-test-credential"), { code: "private-test-credential" })), { reason: "transport" }],
   ])("answers with the reason in fixed words when %s", async (_when, answer, why) => {
