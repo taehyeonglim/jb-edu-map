@@ -1,9 +1,14 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { it, expect, vi } from "vitest";
+import { afterEach, it, expect, vi } from "vitest";
 import { withNuqsTestingAdapter } from "nuqs/adapters/testing";
 import ExploreToolbar from "@/components/panels/ExploreToolbar";
+import { DataProvider, useData } from "@/lib/data/DataProvider";
+import { YearProvider } from "@/lib/history/YearProvider";
 import { useMapQuery } from "@/lib/state/urlState";
+import { serveData } from "./serveData";
+
+afterEach(() => { vi.unstubAllGlobals(); });
 
 function Harness() {
   const query = useMapQuery();
@@ -34,17 +39,37 @@ it("copies the latest search and the other active URL filters", async () => {
   copy.mockRestore();
 });
 
+/** The toolbar under the data of the year on screen, as in the app. */
+async function openWithData(searchParams: string) {
+  const Screen = () => (useData().status === "ready" ? <Harness /> : null);
+  serveData();
+  render(<DataProvider><YearProvider><Screen /></YearProvider></DataProvider>, { wrapper: withNuqsTestingAdapter({ searchParams, hasMemory: true }) });
+  await screen.findByRole("region", { name: "현재 탐색 조건" });
+}
+const yearChip = () => screen.queryByRole("button", { name: "연도 조건 해제" });
+
 it("shows an earlier survey as a condition, shares it, and can drop it", async () => {
   const user = userEvent.setup();
   const copy = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
-  render(<Harness />, { wrapper: withNuqsTestingAdapter({ searchParams: "?year=2023", hasMemory: true }) });
+  await openWithData("?year=2023");
+  expect(yearChip()).toHaveTextContent("2023년");
   await user.click(screen.getByText("링크 복사"));
   expect(new URL(copy.mock.calls[0][0]).searchParams.get("year")).toBe("2023");
-  await user.click(screen.getByRole("button", { name: "연도 조건 해제" }));
+  await user.click(yearChip()!);
   await user.click(screen.getByText("링크 복사"));
   expect(new URL(copy.mock.calls[1][0]).searchParams.has("year")).toBe(false);
-  expect(screen.queryByRole("button", { name: "연도 조건 해제" })).toBeNull();
+  expect(yearChip()).toBeNull();
   copy.mockRestore();
+});
+
+it.each([
+  ["교육문제는 최신 조사로 본다", "?year=2022&issue=school-size"],
+  ["해마다 조사한 값이 없는 지표", "?year=2022&indicator=closed_schools"],
+  ["없는 조사", "?year=2019"],
+  ["연도가 아닌 수", "?year=-1"],
+])("does not name a year that is not on screen: %s", async (_, address) => {
+  await openWithData(address);
+  expect(yearChip()).toBeNull();
 });
 
 it("offers a selectable link if clipboard permission is denied", async () => {
