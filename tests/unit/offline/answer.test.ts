@@ -23,6 +23,13 @@ describe("with a connection", () => {
   });
 });
 
+it("does not take a request that the page itself gave up for a lost connection", async () => {
+  const { get, kept } = setUp(() => Promise.reject(new DOMException("The user aborted a request.", "AbortError")));
+  await expect(get(file("/data/schools.json"))).rejects.toThrow("aborted");
+  // The page would say that it shows old data.
+  expect(kept).not.toHaveBeenCalled();
+});
+
 describe("without one", () => {
   it("answers with the copy of a file", async () => {
     expect(await (await setUp(lost).get(file("/data/schools.json"))).text()).toBe("old schools");

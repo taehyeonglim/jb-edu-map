@@ -10,10 +10,11 @@ const years = (page: Page) => page.getByRole("group", { name: "조사 연도" })
 
 /** Opens the map and waits until this browser has its copy. */
 async function openAndKeep(page: Page, request: APIRequestContext, address: string) {
+  // The development server has no finished page to keep. It is told by this header, which a built app never sends alone.
+  test.skip((await request.get("/")).headers()["cache-control"] === "no-store", "빌드한 앱에서만 저장한다");
   const worker = await request.get("/offline/sw.js");
   expect(worker.ok()).toBe(true);
-  // The development server has no finished page to keep.
-  test.skip(!/"?url"?:\s*"\/"/.test(await worker.text()), "빌드한 앱에서만 저장한다");
+  expect(await worker.text(), "저장할 목록에 첫 화면이 있어야 한다").toMatch(/"?url"?:\s*"\/"/);
   test.slow();
   await page.goto(address);
   await ready(page);

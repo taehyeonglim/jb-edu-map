@@ -21,6 +21,8 @@ export async function answer({ url, mode }: Pick<Request, "url" | "mode">, { ask
   try {
     return await ask();
   } catch (error) {
+    // The page needs it no longer, for example when a panel is closed. That says nothing about the network.
+    if ((error as Error).name === "AbortError") throw error;
     const { pathname, origin } = new URL(url);
     if (mode === "navigate" && pathname !== "/") return Response.redirect(origin + standIn(pathname));
     const copy = await kept(pathname);
