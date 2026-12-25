@@ -142,7 +142,7 @@ export function carryOut(desk: Desk, name: string, input: unknown): { text: stri
     const result = chosen.run(input, desk);
     if (typeof result === "string") return { text: result };
     const written = JSON.stringify(result), before = [...tables].find(([, table]) => JSON.stringify(table) === written);
-    if (before) return { text: forClaude(...before) };
+    if (before) return { text: `[${before[0]}] ${result.title}: 이미 찾은 표입니다.` };
     if (tables.size >= MOST_TABLES) throw new Error(`표가 이미 ${MOST_TABLES}개입니다. 지금까지 찾은 표로 답하세요.`);
     const id = `t${tables.size + 1}`;
     tables.set(id, result);

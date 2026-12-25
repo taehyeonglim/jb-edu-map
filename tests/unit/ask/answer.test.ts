@@ -52,6 +52,14 @@ describe("an answer", () => {
     ] });
   });
 
+  it("does not do any number of things at once", async () => {
+    const { asked: [, { body }], events } = await ask([uses(...Array<[string, object]>(14).fill(["show_on_map", { region: "전주시" }])), says("이 지도에는 성적 자료가 없습니다.")]);
+    const results: { is_error?: true; content: string }[] = body.messages[2].content;
+    expect(results.map(({ is_error }) => !!is_error)).toEqual([...Array(12).fill(false), true, true]);
+    expect(results.at(-1)!.content).toBe("한 번에 12개까지만 부를 수 있습니다.");
+    expect(events.filter(({ type }) => type === "map")).toHaveLength(12);
+  });
+
   it("knows what was asked before, and what is on the map", async () => {
     const { asked: [{ body }] } = await ask([says("이 지도에는 성적 자료가 없습니다.")], {
       question: "거기는 몇 명이야?", earlier: [{ question: "제일 큰 학교는?", answer: "군산금빛초등학교입니다." }], map: { showing: "소규모학교 비율", region: "군산시", school: "군산금빛초등학교", year: 2024 },

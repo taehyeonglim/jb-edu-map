@@ -32,7 +32,8 @@ describe("the tools", () => {
     const at = desk();
     carryOut(at, "students_by_grade", {});
     carryOut(at, "find_school", { name: "전주초" });
-    expect(carryOut(at, "students_by_grade", { region: "전북" }).text).toMatch(/^\[t1\] /);
+    // Every table that goes back to Claude is paid for, so the same one goes only once.
+    expect(carryOut(at, "students_by_grade", { region: "전북" })).toEqual({ text: "[t1] 전북 학년별 학생, 2022~2026년: 이미 찾은 표입니다." });
     expect([[...at.tables.keys()], at.events.length]).toEqual([["t1", "t2"], 2]);
   });
 

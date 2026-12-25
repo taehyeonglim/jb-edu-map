@@ -7,7 +7,8 @@ import { questionTurn, rewriteTurn, SYSTEM } from "./prompt";
 import { carryOut, DEFINITIONS, type Desk } from "./tools";
 import type { AskEvent, AskFailure, AskRequest } from "./types";
 
-const MOST_REQUESTS = 7;
+/** For one question, and for one reply to it. */
+const MOST_REQUESTS = 7, MOST_CALLS = 12;
 const CACHED = { type: "ephemeral" } as const;
 
 export interface Setup {
@@ -73,10 +74,9 @@ export async function answer(request: AskRequest, { client, model, effort, signa
 
     if (stop_reason === "refusal") return fail("refused");
     if (stop_reason === "tool_use") {
-      const results = content.flatMap((block) => {
-        if (block.type !== "tool_use") return [];
-        const { text, failed } = carryOut(desk, block.name, block.input);
-        return [{ type: "tool_result" as const, tool_use_id: block.id, content: text, ...(failed && { is_error: true }) }];
+      const results = content.filter((block) => block.type === "tool_use").map(({ id, name, input }, index) => {
+        const { text, failed } = index < MOST_CALLS ? carryOut(desk, name, input) : { failed: true, text: `한 번에 ${MOST_CALLS}개까지만 부를 수 있습니다.` };
+        return { type: "tool_result" as const, tool_use_id: id, content: text, ...(failed && { is_error: true }) };
       });
       messages.push({ role: "assistant", content }, { role: "user", content: results });
       emit({ type: "stage", stage: "writing" });
