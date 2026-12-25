@@ -8,6 +8,10 @@ const ready = (page: Page) => expect(page.locator('[data-labels-ready="true"]'))
 const notice = (page: Page) => page.getByRole("status").filter({ hasText: "오프라인입니다" });
 const years = (page: Page) => page.getByRole("group", { name: "조사 연도" });
 
+/** The scripts of a page that did not come. */
+const missing = (page: Page) => page.evaluate(() =>
+  [...document.scripts].flatMap(({ src }) => src && !performance.getEntriesByName(src).length ? [`no script ${src}`] : []));
+
 /** Opens the map and waits until this browser has its copy. */
 async function openAndKeep(page: Page, request: APIRequestContext, address: string) {
   // The development server has no finished page to keep. It is told by this header, which a built app never sends alone.
@@ -48,8 +52,8 @@ test.describe("한 번 연 지도", () => {
     page.on("requestfailed", (one) => lost.push(`${one.url()} ${one.failure()?.errorText}`));
     page.on("pageerror", (error) => lost.push(error.message));
     await page.goto(`${address}/?region=52110&year=2022`);
-    // Twice in WebKit the app did not start here, and never when watched. The next time this says what was missing.
-    await ready(page).catch((error: Error) => { throw new Error([error.message, ...lost].join("\n")); });
+    // Twice in WebKit the app did not start here, and never when watched: say which scripts did not come.
+    await ready(page).catch(async (error: Error) => { throw new Error([error.message, ...await missing(page), ...lost].join("\n")); });
     await expect(page.getByRole("status").filter({ hasText: "이 기기에 저장해 둔 자료입니다" })).toBeVisible();
     await expect(page.getByTestId("topbar-reference-date")).toHaveText("기준 2022-04-01");
   });
