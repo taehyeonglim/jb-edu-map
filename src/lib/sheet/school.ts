@@ -32,8 +32,8 @@ export interface SchoolSheet {
   spot: [number, number];
   /** The map with this school chosen. */
   mapHref: string;
-  /** Where its place comes from. */
-  placeSource: { name: string; url: string; on: string; checked: boolean };
+  /** Where its place comes from. Where that is only estimated, as the notes say, this is about the schools nearby (`own` is false). */
+  placeSource: { own: boolean; name: string; url: string; on: string; checked: boolean };
 }
 
 const NEARBY = 5;
@@ -125,8 +125,8 @@ export function schoolSheet(slug: string): SchoolSheet | null {
       .sort((a, b) => a.meters - b.meters).slice(0, NEARBY)
       .map(({ peer, meters }) => ({ path: schoolPath(peer.id), name: peer.name, distance: about + distanceText(meters), students: peer.students ?? 0 })),
     placeSource: school?.locationSource
-      ? { name: "학교 공식 위치 안내", url: school.locationSource.url, on: longDate(school.locationSource.verifiedAt), checked: true }
-      : { name: PLACES.name, url: PLACES.url, on: longDate(PLACES.referenceDate), checked: false },
+      ? { own: true, name: "학교 공식 위치 안내", url: school.locationSource.url, on: longDate(school.locationSource.verifiedAt), checked: true }
+      : { own: !closed?.near, name: PLACES.name, url: PLACES.url, on: longDate(PLACES.referenceDate), checked: false },
     // A closed school is on the map of the last survey that had it.
     mapHref: `/?region=${regionCode}${school ? "" : `&year=${years[last]}`}&school=${id}`,
   };

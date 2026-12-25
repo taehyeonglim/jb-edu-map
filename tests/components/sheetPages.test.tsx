@@ -64,6 +64,19 @@ describe("the page of a school", () => {
     expect(within(sources).getByRole("link", { name: "학교 공식 위치 안내" })).toHaveAttribute("href", expect.stringContaining("school.jbedu.kr"));
   });
 
+  it("does not say that the file of places has a school that is not in it", async () => {
+    // Its place was worked out from the borders of its 면, as the page says above. Those of the schools nearby are from the file.
+    await openSchool("closed-geumam-gunsan");
+    const sources = screen.getByRole("region", { name: "자료" });
+    expect(sources).not.toHaveTextContent("학교 위치:");
+    expect(sources).toHaveTextContent("가까운 학교의 위치: 한국교육시설안전원");
+  });
+
+  it("names the file of places for a closed school that is still in it", async () => {
+    await openSchool("closed-jangsin");
+    expect(screen.getByRole("region", { name: "자료" })).toHaveTextContent("학교 위치: 한국교육시설안전원");
+  });
+
   it("says in the preview of a link what it is, under its own address", async () => {
     expect(await schoolMetadata({ params: Promise.resolve({ id: "kedi-450061771" }) })).toMatchObject({
       title: "전북맹아학교 | 전북교육지도",

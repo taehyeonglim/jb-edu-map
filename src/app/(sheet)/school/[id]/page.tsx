@@ -62,7 +62,7 @@ export default async function SchoolPage({ params }: Props) {
     </SheetSection>
 
     <Sources>
-      <li>학교 위치: <SourceLink href={placeSource.url}>{placeSource.name}</SourceLink>, {placeSource.on} {placeSource.checked ? "확인" : "기준"}</li>
+      <li>{placeSource.own ? "학교 위치" : "가까운 학교의 위치"}: <SourceLink href={placeSource.url}>{placeSource.name}</SourceLink>, {placeSource.on} {placeSource.checked ? "확인" : "기준"}</li>
     </Sources>
   </>;
 }
