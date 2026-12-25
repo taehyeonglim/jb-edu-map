@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { formatDelta, formatShare, formatWithUnit, makeLinesOf } from "@/lib/tooltipText";
+import { indicatorById } from "@/lib/indicators/registry";
+import { formatChangeSince, formatDelta, formatShare, formatWithUnit, makeLinesOf } from "@/lib/tooltipText";
 import type { IndicatorDef } from "@/lib/indicators/types";
 import { formatInt, formatPercent } from "@/lib/format";
 import { PROVINCE_CODE, REGION_CODES } from "@/lib/geo/regions";
@@ -53,6 +54,23 @@ describe("formatDelta", () => {
 
   it("prefixes a negative delta with an ASCII '-' and formats the (absolute) magnitude", () => {
     expect(formatDelta(countDef, -400)).toBe(`-${formatInt(400)}명`);
+  });
+});
+
+describe("formatChangeSince", () => {
+  const rooms = indicatorById("classrooms_per_school")!, share = indicatorById("small_school_share")!;
+
+  it("says how much more or less there was", () => {
+    expect(formatChangeSince(indicatorById("students_total")!, 2022, -23806)).toBe("2022년보다 23,806명 적음");
+    expect(formatChangeSince(rooms, 2022, 0.26)).toBe("2022년보다 0.3실 높음");
+    expect(formatChangeSince(share, 2022, -1.2)).toBe("2022년보다 1.2%p 낮음");
+  });
+
+  it("does not call a difference of nothing lower or higher", () => {
+    expect(formatChangeSince(rooms, 2022, 0)).toBe("2022년과 같음");
+    // Too small for the digits that are shown.
+    expect(formatChangeSince(rooms, 2022, -0.04)).toBe("2022년과 거의 같음");
+    expect(formatChangeSince(share, 2022, 0.01)).toBe("2022년과 거의 같음");
   });
 });
 

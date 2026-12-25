@@ -43,7 +43,8 @@ export function formatDelta(def: IndicatorDef, delta: number): string {
 
 /** "2022년보다 23,806명 적음". The difference of two shares is in points, not percent. */
 export function formatChangeSince(def: IndicatorDef, year: number, difference: number): string {
-  if (difference === 0) return `${year}년과 같음`;
+  // Also with the few digits that are shown: "0.0 lower" would say nothing.
+  if (def.format(Math.abs(difference)) === def.format(0)) return `${year}년과 ${difference === 0 ? "" : "거의 "}같음`;
   const amount = formatWithUnit(def, Math.abs(difference)) + (def.unit === "%" ? "p" : "");
   const [more, less] = def.kind === "count" ? ["많음", "적음"] : ["높음", "낮음"];
   return `${year}년보다 ${amount} ${difference > 0 ? more : less}`;
