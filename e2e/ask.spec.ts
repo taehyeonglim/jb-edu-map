@@ -125,5 +125,8 @@ test.describe("휴대폰", () => {
     await panel(page).getByText("전북 학년별 학생, 2022~2026년").click();
     const rows = panel(page).getByRole("group", { name: "전북 학년별 학생, 2022~2026년" });
     await expect.poll(() => rows.evaluate(({ scrollLeft, clientWidth, scrollWidth }) => ({ wide: scrollWidth > clientWidth, atTheEnd: scrollLeft + clientWidth > scrollWidth - 2 }))).toEqual({ wide: true, atTheEnd: true });
+    // It stays where it is while the surveys go by.
+    const room = (await rows.boundingBox())!, more = (await rows.getByRole("button", { name: /줄 더 보기/ }).boundingBox())!;
+    expect([more.x >= room.x, more.x + more.width <= room.x + room.width]).toEqual([true, true]);
   });
 });
