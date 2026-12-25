@@ -1,3 +1,5 @@
+import { existsSync, readFileSync } from "node:fs";
+
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { POST } from "@/app/api/ask/route";
@@ -100,5 +102,14 @@ describe("POST /api/ask", () => {
     await eventsOf(await post(QUESTION));
     const [[, line]] = vi.mocked(console.info).mock.calls;
     expect(JSON.parse(line)).toEqual({ ended: "broken", turns: 0, input: 0, cached: 0, output: 0, error: "401 authentication_error req_1", ms: expect.any(Number) });
+  });
+});
+
+describe("on Vercel", () => {
+  // Without this a function there runs on when the visitor has left, and so does the bill.
+  it("is a route that may be stopped", () => {
+    const { functions } = JSON.parse(readFileSync("vercel.json", "utf8")) as { functions?: Record<string, unknown> };
+    expect(functions).toEqual({ "src/app/api/ask/route.ts": { supportsCancellation: true } });
+    expect(Object.keys(functions!).filter((route) => !existsSync(route))).toEqual([]);
   });
 });

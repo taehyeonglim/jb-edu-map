@@ -114,7 +114,7 @@ const TOOLS = [
   tool("calculate",
     "Arithmetic with cells of earlier tables. Use it for every number that no table has yet: never work a number out yourself.",
     z.object({
-      operation: z.enum(OPERATIONS).describe("sum: all cells added up. difference: first − second. times: first ÷ second, as a multiple. share: first as a percentage of second. change_rate: from second to first, in per cent. per: first divided by second, in the unit of the first."),
+      operation: z.enum(OPERATIONS).describe("sum: all cells added up. difference: first − second. times: first ÷ second, as a multiple. share: first as a percentage of second. change_rate: from second to first, in per cent. per: first divided by second, in the unit of the first. Of one row at two surveys, the later one always comes first."),
       cells: z.array(z.object({
         table: z.string().describe("Its number, such as t1."),
         row: z.string().describe("The first cell of the row, exactly as it is written."),
