@@ -32,6 +32,15 @@ function fromThisSite({ headers }: Request): boolean {
 }
 const visitor = ({ headers }: Request) => headers.get("x-real-ip") ?? headers.get("x-forwarded-for")?.split(",")[0].trim() ?? "";
 
+/** Claude's server may ask for more patience than a visitor has. The SDK would wait that long before it tries again, so it is told not to. */
+const impatient: typeof fetch = async (...asked) => {
+  const response = await fetch(...asked);
+  if (!(Number(response.headers.get("retry-after")) > 5)) return response;
+  const headers = new Headers(response.headers);
+  headers.set("x-should-retry", "false");
+  return new Response(response.body, { status: response.status, headers });
+};
+
 export async function POST(request: Request): Promise<Response> {
   const { ANTHROPIC_API_KEY: apiKey, ASK_MODEL, ASK_EFFORT } = process.env;
   if (!apiKey) return new Response(null, { status: 404 });
@@ -48,7 +57,7 @@ export async function POST(request: Request): Promise<Response> {
     async start(visitorsPage) {
       const emit = (event: AskEvent) => { if (!left.signal.aborted) visitorsPage.enqueue(letters.encode(line(event))); };
       try {
-        log(await answer(given.data, { client: new Anthropic({ apiKey, maxRetries: 1 }), model: ASK_MODEL || "claude-opus-5-6", effort: EFFORT.parse(ASK_EFFORT), signal, emit }));
+        log(await answer(given.data, { client: new Anthropic({ apiKey, maxRetries: 1, fetch: impatient }), model: ASK_MODEL || "claude-opus-5-6", effort: EFFORT.parse(ASK_EFFORT), signal, emit }));
       } catch (error) {
         log({ ended: "broken", error: String(error) });
         emit({ type: "failed", why: "broken" });

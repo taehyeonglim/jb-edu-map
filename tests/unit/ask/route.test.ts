@@ -82,6 +82,19 @@ describe("POST /api/ask", () => {
     expect([asked[0].body.model, asked[0].body.output_config, asked[0].key]).toEqual(["claude-haiku-5-5", { effort: "low" }, "Bearer test"]);
   });
 
+  it.each([
+    ["busy", "a while", fails(429, "rate_limit_error", "This request would exceed your rate limit.", undefined, { "retry-after": "30" })],
+    ["spent", "until next month", fails(429, "rate_limit_error", "You have reached your API usage limits.", "enforced_spend_limit_reached", { "retry-after": "600000" })],
+  ])("says at once that it is %s when Claude's server wants us to wait %s", async (why, _, turn) => {
+    const { asked } = answering(turn, turn);
+    expect([(await eventsOf(await post(QUESTION))).at(-1), asked.length]).toEqual([{ type: "failed", why }, 1]);
+  });
+
+  it("tries once more when that can help", async () => {
+    const { asked } = answering(fails(529, "overloaded_error", "Overloaded"), says("이 지도에는 성적 자료가 없습니다."));
+    expect([(await eventsOf(await post(QUESTION))).at(-1)!.type, asked.length]).toEqual(["answer", 2]);
+  });
+
   it("logs how it went, and never what was asked", async () => {
     answering(fails(401, "authentication_error", "invalid x-api-key"));
     await eventsOf(await post(QUESTION));

@@ -8,8 +8,8 @@ export interface Turn {
 let calls = 0;
 export const uses = (...tools: [name: string, input: object][]): Turn => ({ stop_reason: "tool_use", content: tools.map(([name, input]) => ({ type: "tool_use", id: `toolu_${(calls += 1)}`, name, input })) });
 export const says = (text: string, ...before: Record<string, unknown>[]): Turn => ({ stop_reason: "end_turn", content: [...before, { type: "text", text, citations: null }] });
-export const fails = (status: number, type: string, message: string, error_code?: string) => () =>
-  new Response(JSON.stringify({ type: "error", error: { type, message, ...(error_code && { details: { error_code } }) }, request_id: "req_1" }), { status, headers: { "content-type": "application/json", "request-id": "req_1" } });
+export const fails = (status: number, type: string, message: string, error_code?: string, headers?: Record<string, string>) => () =>
+  new Response(JSON.stringify({ type: "error", error: { type, message, ...(error_code && { details: { error_code } }) }, request_id: "req_1" }), { status, headers: { "content-type": "application/json", "request-id": "req_1", ...headers } });
 
 /** A Claude that says one thing after the other, with the real SDK in front of it. Keeps what it was asked. */
 export function claude(...turns: (Turn | ((signal?: AbortSignal | null) => Response | Promise<Response>))[]) {
