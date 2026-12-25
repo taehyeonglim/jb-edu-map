@@ -44,6 +44,12 @@ describe("범례", () => {
     expect(legend).toHaveTextContent("61~999명");
   });
 
+  it("시군을 증감률로 칠한 작은학교 지도에는 그 색이 뜻하는 값도 적는다", () => {
+    const legend = show({ raised: "lights" }, ["regional-sustainability", "decline-small"]);
+    expect(legend).toHaveTextContent("빛 하나 = 학생 1명");
+    for (const change of ["-19.9%", "0.0%", "+19.9%"]) expect(legend).toHaveTextContent(change);
+  });
+
   it("특수학급 빛에 들어 있는 학생만 적는다", () => {
     const legend = show({ raised: "lights" }, ["special-education", "special-students"]);
     expect(legend).toHaveTextContent("빛 하나 = 특수학급 학생 1명");
