@@ -1,6 +1,6 @@
 /** Arithmetic with the cells of earlier tables, so that units, places and surveys stay with the result. */
 import { formatDecimal, formatPercent } from "../../format";
-import type { Cell, Lookup } from "../table";
+import type { Cell, Lookup, Row } from "../table";
 import { rate, sign } from "./cells";
 
 export const OPERATIONS = ["sum", "difference", "times", "share", "change_rate", "per"] as const;
@@ -20,9 +20,25 @@ function read({ table, row, column }: CellName, tables: ReadonlyMap<string, Look
   return { ...cell, value: cell.value, row, unit, digits: decimals?.length ?? 0, about: line.about, years: line.years ?? lookup.columns[at].years, source: lookup.source };
 }
 
+type Part = ReturnType<typeof read>;
+/** One number at two surveys. */
+const twoSurveys = ([a, b]: CellName[], [one, other]: Part[]) =>
+  a.row === b.row && one.about.join() === other.about.join() && (a.table === b.table || a.column === b.column)
+  && one.years.length === 1 && other.years.length === 1 && one.years[0] !== other.years[0];
+/** Who has more and who has less, where that can be said. */
+function overOf([one, other]: Part[]): Row["over"] {
+  const [more, less] = one.value > other.value ? [one.about, other.about] : [other.about, one.about];
+  const over: Row["over"] = [more.filter((key) => !less.includes(key)), less.filter((key) => !more.includes(key))];
+  return one.value !== other.value && over.every(({ length }) => length) ? over : undefined;
+}
+
 export function calculate({ operation, cells }: { operation: (typeof OPERATIONS)[number]; cells: CellName[] }, tables: ReadonlyMap<string, Lookup>): Lookup {
-  const parts = cells.map((cell) => read(cell, tables)), [first, second] = parts;
-  if (!second) throw new Error("둘 이상의 칸을 주세요.");
+  const parts = cells.map((cell) => read(cell, tables));
+  if (parts.length < 2) throw new Error("둘 이상의 칸을 주세요.");
+  const compares = operation === "difference" || operation === "change_rate", change = compares && twoSurveys(cells, parts);
+  // What changed is told forwards, whichever of the two surveys was given first.
+  if (change && parts[0].years[0] < parts[1].years[0]) parts.reverse();
+  const [first, second] = parts;
   if (operation !== "sum" && parts.length > 2) throw new Error("칸 두 개만 주세요.");
   if (operation !== "per" && parts.some(({ unit }) => unit !== first.unit)) throw new Error(`단위가 다릅니다: ${parts.map(({ text }) => text).join(", ")}`);
   if (operation === "sum" && !parts.every(({ counts }) => counts)) throw new Error("비율은 더할 수 없습니다. 수만 더할 수 있습니다.");
@@ -46,9 +62,13 @@ export function calculate({ operation, cells }: { operation: (typeof OPERATIONS)
       case "change_rate": return [`${written[1]}에서 ${first.row === second.row ? first.text : written[0]}으로`, rate((ratio - 1) * 100)!];
     }
   })();
+  const over = compares && !change && overOf(parts);
   return {
-    title: "계산", rowTitle: "식", columns: [{ name: "결과", years: [] }],
-    rows: [{ name, about: [...new Set(parts.flatMap(({ about }) => about))], years: [...new Set(parts.flatMap(({ years }) => years))], cells: [cell] }],
+    title: "계산", rowTitle: "식", columns: [{ name: "결과", years: [], ...(change && { change: true }) }],
+    rows: [{
+      name, about: [...new Set(parts.flatMap(({ about }) => about))], ...(over && { over }),
+      years: [...new Set(parts.flatMap(({ years }) => years))].sort((a, b) => a - b), cells: [cell],
+    }],
     notes: [], source: first.source, scope: [],
   };
 }

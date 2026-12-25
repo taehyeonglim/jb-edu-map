@@ -14,9 +14,9 @@ import { schoolPath } from "../../sheet/paths";
 import { schoolSheet } from "../../sheet/school";
 import { BUNDLE, HISTORY, QUESTIONS } from "../data";
 import { SCHOOLS, schoolsNamed } from "../names";
-import type { Cell, Column, Lookup, Row } from "../table";
+import type { Cell, Column, Lookup, Order, Row } from "../table";
 import { changeOf, people, rate, rateOf, sign, survey, words } from "./cells";
-import { inOrder, yearColumns, type Order } from "./regions";
+import { inOrder, yearColumns } from "./regions";
 import { FIRST, LATEST, levelOf, PROVINCE, regionCode, SPAN, YEARS } from "./words";
 
 const per = (part: number | null, whole: number | null) => (part === null || !whole ? null : part / whole);
@@ -81,7 +81,8 @@ export function listSchools({ metric, order, limit = 10, at_least = -Infinity, a
     notes: changes
       ? [`${count}입니다.`, "두 조사에 모두 있는 본교만 견주었습니다."]
       : [`${count}이고, 학생은 모두 ${formatInt(fitting.reduce((sum, { now }) => sum + (now ?? 0), 0))}명입니다.`, "본교만 세고 분교장은 뺐습니다."],
-    source: survey(...(changes && year !== FIRST ? [FIRST, year] : [year])), scope: [code ?? PROVINCE_CODE], ranked: "first",
+    source: survey(...(changes && year !== FIRST ? [FIRST, year] : [year])), scope: [code ?? PROVINCE_CODE, ...(level ? [level] : [])],
+    ranked: { by: (region ? 0 : 1) + (inPercent ? 3 : changes ? 2 : 0), order },
   };
 }
 
@@ -100,7 +101,7 @@ export function findSchool({ name, region: place }: { name: string; region?: str
       const now = historyOf(HISTORY, item.school)!.students[YEARS.length - 1];
       return { name: item.name, about: [item.school], cells: [words(regionName(item.home)), now === null ? words("폐교") : people(now)] };
     }),
-    notes: group?.more ? [`이 밖에 ${formatInt(group.more)}곳이 더 있습니다.`] : [],
+    notes: group?.more ? [`모두 ${formatInt(found.length + group.more)}곳 가운데 ${formatInt(found.length)}곳입니다.`] : [],
     source: survey(LATEST), scope: [],
     hint: "어느 학교인지 정해지지 않았습니다. 하나가 분명하면 그 이름을 그대로 넣어 다시 찾고, 아니면 어느 학교인지 되물으세요.",
   };

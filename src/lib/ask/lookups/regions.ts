@@ -9,7 +9,7 @@ import type { School } from "../../schools/types";
 import { SCHOOL_LEVEL_NAMES } from "../../schoolVisuals";
 import { rank, shareOfProvince, valueMap, vsProvince } from "../../stats";
 import { BUNDLE, GRADES, HISTORY } from "../data";
-import type { Cell, Column, Lookup, Row } from "../table";
+import type { Cell, Column, Lookup, Order, Row } from "../table";
 import { amount, changeOf, difference, fileSource, on, people, percent, rate, rateOf, survey } from "./cells";
 import { FIRST, GRADE_NAMES, indicatorOf, LATEST, levelOf, PROVINCE, REGION_CODES, regionCode, SPAN, YEARS } from "./words";
 
@@ -46,7 +46,6 @@ function valuesOf(def: IndicatorDef, year: number, only?: string): Values {
   return new Map(REGION_CODES.map((code) => [code, work(schools.filter((school) => code === PROVINCE_CODE || school.regionCode === code))]));
 }
 
-export type Order = "largest_first" | "smallest_first";
 export const inOrder = (order: Order) => (a: number, b: number) => (order === "largest_first" ? b - a : a - b);
 const nameOf = (code: string) => (code === PROVINCE_CODE ? PROVINCE : regionName(code));
 
@@ -63,6 +62,7 @@ export function compareRegions({ indicator, year = LATEST, since, only, sort_by 
   });
 
   const ranks = rank(now), label = only ? `${only} ${indicator}` : indicator, years = then ? [since!, at] : [at];
+  const kind = only ? [only] : [];
   const place = (code: string): Cell | null => { const value = ranks.get(code); return value ? { text: `${value}위`, value } : null; };
   const share = (code: string) => { const value = code === PROVINCE_CODE ? null : shareOfProvince(now, code); return value === null ? null : percent(value); };
   const gap = (code: string) => (code === PROVINCE_CODE ? null : difference(def, vsProvince(now, code)));
@@ -75,7 +75,7 @@ export function compareRegions({ indicator, year = LATEST, since, only, sort_by 
       ? [...years.map((one) => ({ name: `${one}년`, years: [one] })), ...["변화", ...(counts ? ["변화율"] : [])].map((name) => ({ name, years, change: true as const }))]
       : [{ name: indicator, years }, { name: "순위", years }, { name: counts ? `${PROVINCE} 비중` : `${PROVINCE}과 차이`, years, ofProvince: true }],
     rows: [PROVINCE_CODE, ...codes].map((code): Row => ({
-      name: nameOf(code), about: [code],
+      name: nameOf(code), about: [code, ...kind],
       cells: then
         ? [amount(def, then.get(code)), amount(def, now.get(code)), difference(def, change(code)), ...(counts ? [rate(changeRate(code))] : [])]
         : [amount(def, now.get(code)), place(code), counts ? share(code) : gap(code)],
@@ -85,12 +85,12 @@ export function compareRegions({ indicator, year = LATEST, since, only, sort_by 
       ...(then ? [`늘어난 시군은 ${more}곳, 줄어든 시군은 ${fewer}곳입니다.`] : counts ? [] : [`${PROVINCE}보다 높은 시군은 ${more}곳, 낮은 시군은 ${fewer}곳입니다.`]),
       ...(def.caveat ? [def.caveat] : []),
     ],
-    source: yearly ? survey(...years) : fileSource(def), scope: [PROVINCE_CODE], ranked: "all",
+    source: yearly ? survey(...years) : fileSource(def), scope: [PROVINCE_CODE, ...kind], ranked: "all",
   };
 }
 
 /** Every survey, and then what changed between the first and the last. */
-export const yearColumns = (...after: string[]): Column[] => [...YEARS.map((year) => ({ name: `${year}년`, years: [year] })), ...after.map((name) => ({ name, years: [FIRST, LATEST], change: true as const }))];
+export const yearColumns = (...after: string[]): Column[] => [...YEARS.map((year) => ({ name: `${year}년`, years: [year] })), ...after.map((name) => ({ name: `${FIRST}→${LATEST} ${name}`, years: [FIRST, LATEST], change: true as const }))];
 /** "전주시, 군산시와 익산시" */
 const listed = (names: string[]) => (names.length < 2 ? names.join() : `${josa([...names.slice(0, -1)].join(", "), "와/과")} ${names[names.length - 1]}`);
 
@@ -120,9 +120,9 @@ export function studentsByGrade({ region = PROVINCE }: { region?: string }): Loo
   const code = regionCode(region), surveys = YEARS.map((year) => gradeRows(GRADES, code, year)!.rows);
   const sum = (grades: string[]) => surveys.map((rows) => rows.reduce((all, { name, now }) => (grades.includes(name) ? all + now : all), 0));
   const special = GRADES.specialSchools[code] ?? YEARS.map(() => 0);
-  const line = (name: string, values: number[], ...grade: string[]): Row => {
+  const line = (name: string, values: number[], ...of: string[]): Row => {
     const [then, now] = [values[0], values[values.length - 1]];
-    return { name, about: [code, ...grade], cells: [...values.map(people), difference(indicatorOf("학생수"), now - then), rate(rateOf(then, now))] };
+    return { name, about: [code, ...of], cells: [...values.map(people), difference(indicatorOf("학생수"), now - then), rate(rateOf(then, now))] };
   };
   return {
     title: `${region} 학년별 학생, ${SPAN}`,
@@ -131,9 +131,9 @@ export function studentsByGrade({ region = PROVINCE }: { region?: string }): Loo
     rows: [
       ...(["elem", "mid", "high"] as const).flatMap((level) => {
         const name = SCHOOL_LEVEL_NAMES[level], grades = GRADE_NAMES.filter((grade) => grade[0] === name[0]);
-        return [...grades.map((grade) => line(grade, sum([grade]), grade)), line(name, sum(grades))];
+        return [...grades.map((grade) => line(grade, sum([grade]), grade)), line(name, sum(grades), name)];
       }),
-      line(SCHOOL_LEVEL_NAMES.special, special),
+      line(SCHOOL_LEVEL_NAMES.special, special, SCHOOL_LEVEL_NAMES.special),
       line("모두", sum(GRADE_NAMES).map((value, index) => value + special[index])),
     ],
     notes: ["특수학교 학생은 학년 자료가 없어 따로 적었습니다."],

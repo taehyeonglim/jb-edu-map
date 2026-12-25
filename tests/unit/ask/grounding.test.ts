@@ -1,3 +1,4 @@
+import { josa } from "es-hangul";
 import { describe, expect, it } from "vitest";
 
 import { BUNDLE, HISTORY } from "@/lib/ask/data";
@@ -32,6 +33,10 @@ const DESIGNATED = educationQuestion({ about: "인구감소지역 지정" }), LO
 const cells = (...rows: string[]) => rows.map((row) => ({ table: "t1", row, column: "학생수" }));
 const APART = calculate({ operation: "difference", cells: cells("전주시", "군산시") }, as(PUPILS)), SUM = calculate({ operation: "sum", cells: cells("전주시", "군산시", "익산시") }, as(PUPILS));
 const TOGETHER = calculate({ operation: "share", cells: [{ table: "t2", row: SUM.rows[0].name, column: "결과" }, ...cells("전북")] }, as(PUPILS, SUM));
+const later = (operation: "difference" | "change_rate") => calculate({ operation, cells: ["2026년", "2025년"].map((column) => ({ table: "t1", row: "학생수", column })) }, as(YEARS));
+const LAST_YEAR = later("difference"), LAST_YEAR_RATE = later("change_rate"), NEIGHBOURS = calculate({ operation: "difference", cells: cells("군산시", "익산시") }, as(PUPILS));
+const GUNSAN = studentsByGrade({ region: "군산시" }), PRIMARY = compareRegions({ indicator: "학생수", only: "초등학교" });
+const HIGH = listSchools({ metric: "학생", order: "largest_first", limit: 3, region: "전주시", level: "고등학교" });
 
 /** What is right, next to what it was looked up in. */
 const RIGHT: [string, Map<string, Lookup>, string?][] = [
@@ -84,6 +89,50 @@ const RIGHT: [string, Map<string, Lookup>, string?][] = [
   ["학생 수만 보면 전주시가 70,444명으로 가장 많습니다.", as(PUPILS)],
   ["학생수만 놓고 보면 전주시가 70,444명으로 가장 많습니다.", as(PUPILS)],
   ["대부분의 학생은 시에 삽니다. 전주시가 70,444명으로 가장 많습니다.", as(PUPILS)],
+
+  ["2026년 초등학교 1학년은 9,056명, 2학년은 9,864명입니다.", as(GRADES)],
+  ["초1은 9,056명, 6학년은 14,046명으로 학년이 낮을수록 학생이 적습니다.", as(GRADES)],
+  ["전주시 학생은 80,259명(2022년)에서 70,444명(2026년)으로 9,815명 줄었습니다.", as(CHANGE)],
+  ["소규모학교 비율이 70%를 넘는 곳은 임실군, 고창군, 순창군입니다.", as(SMALL), "비율이 70%를 넘는 곳은?"],
+  ["학생이 2,000명이 안 되는 시군은 순창군, 무주군, 진안군, 장수군, 임실군 등 5곳입니다.", as(PUPILS), "학생이 2,000명이 안 되는 시군은?"],
+  ["전주시 학생은 70,444명으로 10만 명이 넘지 않습니다.", as(PUPILS), "전주 학생이 10만 명 넘어?"],
+  ["전주시는 전북 학생의 42.4%로 절반에 못 미칩니다.", as(PUPILS), "전북 학생 절반이 전주에 다녀?"],
+
+  ["전주시 학생은 2025년보다 3,655명(4.9%) 줄었고, 2022년보다는 9,815명 줄었습니다.", as(YEARS, LAST_YEAR, LAST_YEAR_RATE)],
+  ["전주시 학생은 작년보다 3,655명 줄었습니다.", as(YEARS, LAST_YEAR), "전주 학생이 작년보다 얼마나 줄었어?"],
+  ["2022년과 2026년 사이에 전주시 학생은 9,815명 줄었습니다.", as(YEARS)],
+  ["2022년부터 2026년까지 전주시 학생은 12.2% 줄었습니다.", as(YEARS)],
+  ["2022년에는 전주시 학생이 2026년보다 9,815명 많았습니다.", as(YEARS)],
+  ["2026년 조사에서 전주시 학생은 4년 전보다 9,815명 적습니다.", as(YEARS)],
+  ["전주시 학생은 늘지 않고 2022년보다 9,815명 줄었습니다.", as(YEARS)],
+  ["전주시 학생은 2022년보다 줄어 70,444명입니다.", as(YEARS)],
+
+  ["군산시 고등학생은 6,724명으로 2022년보다 31명 늘었습니다. 초등학생은 11,572명으로 3,453명 줄었습니다.", as(GUNSAN)],
+  ["군산시의 초등학교와 중학교 학생은 각각 11,572명, 7,501명입니다.", as(GUNSAN)],
+  ["전주시가 30,788명으로 가장 많습니다.", as(PRIMARY), "초등학생이 가장 많은 시군은?"],
+  ["전북의 초등학생은 70,524명입니다. 전주시가 30,788명으로 가장 많습니다.", as(PRIMARY)],
+
+  ["장수군은 전북에서 학생이 두 번째로 적습니다.", as(PUPILS)],
+  ["익산시는 4,113명 줄어 두 번째로 많이 줄었습니다.", as(CHANGE)],
+  ["군산시 학생이 익산시보다 667명 많습니다.", as(PUPILS, NEIGHBOURS)],
+  ["익산시 학생은 군산시(26,003명)보다 667명 적습니다.", as(PUPILS, NEIGHBOURS)],
+  ["전주시는 5.4%로 전북 평균 41.3%보다 낮습니다.", as(SMALL)],
+
+  ["전주시 학생은 70,444명으로 2022년보다 줄었습니다.", as(CHANGE)],
+  ["2022년보다 학생이 줄었지만 전주시가 70,444명으로 가장 많습니다.", as(CHANGE)],
+  ["전주시 학교는 149곳이고, 학생은 2022년보다 줄어 70,444명입니다.", as(compareRegions({ indicator: "학교수" }), CHANGE)],
+  ["두 곳 모두 줄었습니다. 전주시는 9,815명(12.2%), 군산시는 3,458명(11.7%) 감소했습니다.", as(CHANGE)],
+  ["자료에 있는 전북의 지역아동센터는 154곳입니다. 다만 7개 시군의 자료만 있어 전주시 등 나머지 시군은 알 수 없습니다.", as(educationQuestion({ about: "지역아동센터 수" }))],
+
+  ["전주시는 14곳 가운데 학생이 가장 많고, 임실군은 14개 시군 중 가장 적습니다.", as(PUPILS)],
+  ["학생이 가장 적은 시군은 임실군으로 1,324명입니다.", as(PUPILS)],
+  ["전주시가 9,815명(12.2%)으로 가장 많이 줄었습니다.", as(CHANGE)],
+  ["군 지역에서는 완주군이 8,418명으로 가장 많습니다.", as(PUPILS)],
+  ["전주시를 빼면 군산시가 26,003명으로 가장 많습니다.", as(PUPILS)],
+  ["익산시가 25,336명으로 가장 적습니다.", as(PUPILS), "전주, 군산, 익산에서 학생이 가장 적은 곳은?"],
+  ["전주시 학생은 70,444명으로 가장 적은 임실군의 53.2배입니다.", as(PUPILS, calculate({ operation: "times", cells: cells("전주시", "임실군") }, as(PUPILS)))],
+  ["전주시에서 학생이 가장 많은 학교는 전주자연초등학교로 1,538명입니다.", as(LARGE)],
+  ["완주군 학생은 2022년이 8,855명으로 가장 많았습니다.", as(CHANGE)],
 ];
 
 describe("an answer that is right", () => {
@@ -146,15 +195,70 @@ describe("an answer that is wrong", () => {
     ["소규모학교는 300여 곳입니다.", as(SMALL), "‘300여 곳’은 조회한 자료에 없습니다."],
     ["학생이 가장 적은 학교는 위도고등학교입니다.", as(LARGE), "위도고등학교는 조회한 자료에 없습니다."],
     ["전주시가 가장 많습니다.", as(), "전주시는 조회한 자료에 없습니다."],
-    ["네, 전주시 학생은 10만 명입니다.", as(PUPILS), "‘10만 명’은 질문에만 있고 조회한 자료에 없습니다."],
+    ["네, 전주시 학생은 10만 명입니다.", as(PUPILS), "‘10만 명’은 질문에만 있고 조회한 자료에 없습니다.", "전주 학생이 10만 명 맞아?"],
+    ["네, 전주시 학생은 10만 명으로 전북의 42.4%입니다.", as(PUPILS), "‘10만 명’은 질문에만 있고 조회한 자료에 없습니다.", "전주 학생이 10만 명 맞아?"],
+    ["네, 전주시 학생은 70,444명으로 10만 명이 넘습니다.", as(PUPILS), "‘10만 명’은 ‘70,444명’보다 많거나 높습니다.", "전주 학생이 10만 명 넘어?"],
+    ["네, 전북 학생의 절반이 전주시에 다닙니다.", as(PUPILS), "‘절반’처럼 어림한 말 대신 조회한 숫자를 쓰세요.", "전북 학생 절반이 전주에 다녀?"],
+
+    ["전주시 학생은 2025년보다 9,815명 줄었습니다.", as(YEARS), "‘9,815명’은 2022년과 2026년의 차이인데 ‘2025년’에 붙어 있습니다."],
+    ["전주시 학생은 2025년보다 9,815명(12.2%) 줄어 2026년에는 70,444명입니다.", as(YEARS), "‘9,815명’은 2022년과 2026년의 차이인데 ‘2025년’에 붙어 있습니다."],
+    ["전주시 학생은 작년보다 9,815명 줄었습니다.", as(YEARS), "‘9,815명’은 2022년과 2026년의 차이인데 ‘작년’에 붙어 있습니다.", "전주 학생이 작년보다 얼마나 줄었어?"],
+    ["전주시 학생은 전년 대비 9,815명 줄었습니다.", as(YEARS), "‘9,815명’은 2022년과 2026년의 차이인데 ‘전년’에 붙어 있습니다."],
+    ["작년 전주시 학생은 70,444명입니다.", as(YEARS), "‘70,444명’은 2026년 숫자인데 2025년에 붙어 있습니다.", "작년에 전주 학생은 몇 명이었어?"],
+    ["2024년 이후 전북 학생은 23,806명 줄었습니다.", as(CHANGE), "‘23,806명’은 2022년과 2026년의 차이인데 ‘2024년’에 붙어 있습니다."],
+    ["2024년부터 2026년까지 전북 학생은 23,806명 줄었습니다.", as(CHANGE), "‘23,806명’은 2022년과 2026년의 차이인데 ‘2024년’에 붙어 있습니다."],
+    ["2022년부터 2025년까지 전주시 학생은 9,815명 줄었습니다.", as(YEARS), "‘9,815명’은 2022년과 2026년의 차이인데 ‘2025년’에 붙어 있습니다."],
+    ["전주시 학생은 2025년 74,099명에서 2026년 70,444명으로 9,815명 줄었습니다.", as(YEARS), "‘9,815명’은 2022년과 2026년의 차이인데 ‘74,099명’에 붙어 있습니다."],
+    ["전주시 학생은 1년 사이에 9,815명 줄었습니다.", as(YEARS), "‘9,815명’은 2022년과 2026년의 차이인데 ‘1년’에 붙어 있습니다."],
+    ["전주시 학생은 한 해 동안 9,815명 줄었습니다.", as(YEARS), "‘9,815명’은 2022년과 2026년의 차이인데 ‘한 해’에 붙어 있습니다."],
+    ["전주시 학생은 해마다 9,815명씩 줄고 있습니다.", as(YEARS), "‘9,815명’은 2022년과 2026년의 차이입니다. 해마다 그만큼은 아닙니다."],
+    ["전주시 학생은 연평균 9,815명 줄었습니다.", as(YEARS), "‘9,815명’은 2022년과 2026년의 차이입니다. 해마다 그만큼은 아닙니다."],
+    ["전주시 학생은 2022년보다 70,444명 줄었습니다.", as(YEARS), "‘70,444명’은 차이가 아닙니다."],
+
+    ["전주시 학생은 2025년보다 3,655명 늘었습니다.", as(YEARS, LAST_YEAR), "‘3,655명’은 줄어든 수입니다."],
+    ["전주시 학생은 2025년보다 4.9% 늘었습니다.", as(YEARS, LAST_YEAR_RATE), "‘4.9%’는 줄어든 비율입니다."],
+    ["전주시 학생은 2022년 80,259명에서 2026년 70,444명으로 늘었습니다.", as(CHANGE), "‘70,444명’은 ‘80,259명’보다 줄어든 수입니다."],
+    ["전주시 학생은 80,259명에서 늘어 70,444명이 되었습니다.", as(CHANGE), "‘70,444명’은 ‘80,259명’보다 줄어든 수입니다."],
+    ["전주시 학생은 2022년보다 늘어 70,444명이 되었습니다.", as(CHANGE), "‘70,444명’은 ‘80,259명’보다 줄어든 수입니다."],
+    ["전주시 학생은 70,444명으로 2022년보다 늘었습니다.", as(CHANGE), "‘70,444명’은 ‘80,259명’보다 줄어든 수입니다."],
+    ["전주시 학생은 70,444명이고, 2022년보다 늘었습니다.", as(YEARS), "‘70,444명’은 ‘80,259명’보다 줄어든 수입니다."],
+    ["학생이 늘어난 시군은 14곳입니다.", as(CHANGE), "‘14곳’은 줄어든 시군의 수입니다."],
+    ["14개 시군에서 모두 학생이 늘었습니다.", as(CHANGE), "‘14개 시군’은 줄어든 시군의 수입니다."],
+    ["전북보다 높은 시군은 4곳입니다.", as(SMALL), "‘4곳’은 낮은 시군의 수입니다."],
+    ["익산시 학생이 군산시보다 667명 많습니다.", as(PUPILS, NEIGHBOURS), "‘667명’은 군산시가 익산시보다 많거나 높은 쪽의 차이입니다."],
+    ["군산시 학생이 익산시보다 667명 적습니다.", as(PUPILS, NEIGHBOURS), "‘667명’은 군산시가 익산시보다 많거나 높은 쪽의 차이입니다."],
+    ["익산시가 25,336명으로 군산시(26,003명)보다 많습니다.", as(PUPILS), "‘26,003명’은 ‘25,336명’보다 많거나 높습니다."],
+    ["전주시의 소규모학교 비율은 5.4%로 전북 평균 41.3%보다 높습니다.", as(SMALL), "‘41.3%’는 ‘5.4%’보다 많거나 높습니다."],
+
+    ["임실군은 학생 수 1위입니다.", as(PUPILS), "‘1위’는 적은 쪽에서 센 순위입니다."],
+    ["전주시는 전북에서 학생이 14번째로 많습니다.", as(PUPILS), "‘14번째’는 적은 쪽에서 센 순위입니다."],
+    ["전주초등학교는 전주시 초등학교 75곳 가운데 학생이 48번째로 적습니다.", as(JEONJU), "‘48번째’는 많은 쪽에서 센 순위입니다."],
+
+    ["학생이 가장 적은 시군은 장수군으로 1,376명입니다.", as(PUPILS), "‘1,376명’은 가장 적거나 낮은 수가 아닙니다."],
+    ["고창군이 72.5%로 14개 시군 가운데 가장 높습니다.", as(SMALL), "‘72.5%’는 가장 많거나 높은 수가 아닙니다."],
+    ["학생이 가장 많이 줄어든 곳은 익산시로 4,113명입니다.", as(CHANGE), "‘4,113명’은 가장 많거나 높은 수가 아닙니다."],
+    ["학생이 가장 많은 학교는 전주자연초등학교로 1,538명입니다.", as(LARGE), "‘1,538명’은 가장 많거나 높은 수가 아닙니다."],
+
+    ["군산시의 고등학생은 11,572명입니다.", as(GUNSAN), "‘11,572명’은 초등학교의 숫자인데 고등학교 옆에 있습니다."],
+    ["군산시 학생은 모두 11,572명입니다.", as(GUNSAN), "‘11,572명’은 초등학교의 숫자인데 그 말이 없습니다."],
+    ["전북 학생은 9,056명입니다.", as(GRADES), "‘9,056명’은 초1의 숫자인데 그 말이 없습니다."],
+    ["전주시 중학생은 30,788명입니다.", as(PRIMARY), "‘30,788명’은 초등학교의 숫자인데 중학교 옆에 있습니다."],
+    ["전주시 중학교는 29곳입니다.", as(HIGH), "‘29곳’은 고등학교의 숫자인데 중학교 옆에 있습니다."],
+
+    ["임실군 학생은 약 천 명입니다.", as(PUPILS), "‘천 명’ 대신 조회한 숫자를 쓰세요."],
+    ["전주시 학생은 십만 명이 넘습니다.", as(PUPILS), "‘십만 명’ 대신 조회한 숫자를 쓰세요."],
+    ["전북에는 학교가 백여 곳 있습니다.", as(PUPILS), "‘백여 곳’ 대신 조회한 숫자를 쓰세요."],
+    ["전주시 학생은 칠만 명입니다.", as(PUPILS), "‘칠만 명’ 대신 조회한 숫자를 쓰세요."],
+    ["소규모학교가 서른 곳 있습니다.", as(SMALL), "‘서른 곳’ 대신 조회한 숫자를 쓰세요."],
+
     ["올해 전북 학생은 165,958명입니다.", as(PUPILS), "‘올해’ 대신 연도를 쓰세요."],
     ["", as(PUPILS), "답이 비어 있습니다."],
     [`전주시 학생은 70,444명입니다. ${"가장 많은 곳입니다. ".repeat(50)}`, as(PUPILS), "답이 너무 깁니다. 세 문장 안으로 줄이세요."],
-  ])("is held back: %s", (answer, tables, problem) => expect(problems(answer, tables, answer.includes("10만") ? "전주 학생이 10만 명 맞아?" : "")[0]).toBe(problem));
+  ] as [string, Map<string, Lookup>, string, string?][])("is held back: %s", (answer, tables, problem, question) => expect(problems(answer, tables, question)[0]).toBe(problem));
 
   it("is told everything at once", () => {
     expect(problems("전주시는 26,003명, 군산시는 70,444명이고 임실군은 약 천 명입니다. 전주화정초등학교가 있습니다.", as(PUPILS))).toEqual([
-      "전주화정초등학교는 조회한 자료에 없습니다.", "‘26,003명’은 군산시의 숫자인데 전주시 옆에 있습니다.", "‘70,444명’은 전주시의 숫자인데 군산시 옆에 있습니다.",
+      "전주화정초등학교는 조회한 자료에 없습니다.", "‘천 명’ 대신 조회한 숫자를 쓰세요.", "‘26,003명’은 군산시의 숫자인데 전주시 옆에 있습니다.", "‘70,444명’은 전주시의 숫자인데 군산시 옆에 있습니다.",
     ]);
   });
 
@@ -220,6 +324,48 @@ describe("the sentences of the app itself", () => {
       expect(problems(text, as(PUPILS, CHANGE)), text).toEqual([]);
       expect(problems(swap(text), as(PUPILS, CHANGE)), swap(text)).toHaveLength(1);
     }
+  });
+});
+
+describe("plain sentences about every 시군", () => {
+  const tried = { right: 0, wrong: 0 }, refused: string[] = [], missed: string[] = [];
+  const say = (text: string, table: Lookup, right: boolean) => {
+    const found = problems(text, as(table));
+    tried[right ? "right" : "wrong"] += 1;
+    if (right && found.length) refused.push(`${text} ${found.join(" ")}`);
+    if (!right && !found.length) missed.push(text);
+  };
+
+  it("pass where they have the first of all, and fail with any other", () => {
+    for (const indicator of INDICATOR_NAMES) {
+      const table = compareRegions({ indicator }), rows = table.rows.slice(1).flatMap(({ name, cells: [cell] }) => (cell?.value === undefined ? [] : [{ name, value: cell.value, text: cell.text }]));
+      const [most, least] = [Math.max, Math.min].map((of) => of(...rows.map(({ value }) => value)));
+      for (const { name, value, text } of rows) {
+        for (const [adjective, verb, end] of [["많은", "많습니다", most], ["적은", "적습니다", least]] as const) {
+          say(`${josa(indicator, "이/가")} 가장 ${adjective} 곳은 ${josa(name, "으로/로")} ${text}입니다.`, table, value === end);
+          say(`${josa(name, "이/가")} ${josa(text, "으로/로")} 14개 시군 가운데 가장 ${verb}.`, table, value === end);
+        }
+      }
+    }
+    expect([refused, missed, tried.right > 60, tried.wrong > 800]).toEqual([[], [], true, true]);
+  });
+
+  it("pass with the way it went, and fail the other way round", () => {
+    for (const indicator of INDICATOR_NAMES) {
+      const table = compareRegions({ indicator, since: 2022 });
+      if (!table.columns[2].change) continue;
+      for (const { name, cells: [then, now, moved] } of table.rows) {
+        if (!then || !now || !moved?.value || then.text === now.text) continue;
+        for (const [way, ended, joined] of [[1, "늘었습니다", "늘어"], [-1, "줄었습니다", "줄어"]] as const) {
+          const right = Math.sign(moved.value) === way, about = `${name}의 ${josa(indicator, "은/는")}`;
+          say(`${about} 2022년보다 ${moved.text.slice(1)} ${ended}.`, table, right);
+          say(`${about} 2022년 ${then.text}에서 2026년 ${josa(now.text, "으로/로")} ${ended}.`, table, right);
+          say(`${about} ${josa(now.text, "으로/로")} 2022년보다 ${ended}.`, table, right);
+          say(`${about} 2022년보다 ${joined} ${now.text}입니다.`, table, right);
+        }
+      }
+    }
+    expect([refused, missed, tried.right > 600]).toEqual([[], [], true]);
   });
 });
 

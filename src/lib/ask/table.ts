@@ -2,6 +2,8 @@
 import { PROVINCE_CODE, isRegionCode } from "../geo/regions";
 import type { AskTable, Place } from "./types";
 
+export type Order = "largest_first" | "smallest_first";
+
 export interface Cell {
   text: string;
   /** Not rounded. Absent where the cell holds words. */
@@ -22,8 +24,10 @@ export interface Column {
 
 export interface Row {
   name: string;
-  /** Whose numbers these are: 시군 codes, ids of schools, grades such as 초1. */
+  /** Whose numbers these are: 시군 codes, ids of schools, grades such as 초1, kinds of schools such as 초등학교. */
   about: string[];
+  /** For a difference: those who have more, and those who have less. */
+  over?: [more: string[], less: string[]];
   /** The surveys, where they are not those of the columns. */
   years?: number[];
   cells: (Cell | null)[];
@@ -38,14 +42,17 @@ export interface Lookup {
   source: AskTable["source"];
   /** Whose table it is, for what is said below it: the province, a 시군, a school. */
   scope: string[];
-  /** In order of size: all there are, or only the first of them. */
-  ranked?: "all" | "first";
+  /** Its rows, the province aside, can be counted from either end: all there are stand in it. Or only the first of them do, sorted by one column. */
+  ranked?: "all" | { by: number; order: Order };
   /** For Claude alone: what to do with it. */
   hint?: string;
 }
 
-const placeOf = ([key, ...more]: string[]): Place | undefined =>
-  !key || more.length ? undefined : key === PROVINCE_CODE ? { region: null } : isRegionCode(key) ? { region: key } : { school: key };
+function placeOf(about: string[]): Place | undefined {
+  // The map has no place for 초1 or 초등학교, only for whose they are.
+  const [key, ...more] = about.filter((one) => !/^[가-힣]/.test(one));
+  return !key || more.length ? undefined : key === PROVINCE_CODE ? { region: null } : isRegionCode(key) ? { region: key } : { school: key };
+}
 
 export function forPanel(id: string, { title, rowTitle, columns, rows, notes, source }: Lookup): AskTable {
   const places = rows.map(({ about }) => placeOf(about));

@@ -57,7 +57,9 @@ const GRADE = /(?:(초|중|고)(?:등?학[교생]|등)?\s?)?([1-6])\s?학년(?!�
 const EACH = /(?:(?<!\d)1|한)\s?(?:인|명|학급|학교|곳|개교)\s?(?:당|씩|마다)/g;
 
 const at = (pattern: RegExp, text: string, index: number) => { pattern.lastIndex = index; return pattern.exec(text)?.[0].length ?? 0; };
+/** Takes something out of a text and keeps the place of everything else. */
 export const blank = (text: string, pattern: RegExp) => text.replace(pattern, (found) => "\u0000".repeat(found.length));
+export const hide = (text: string, { from, to }: { from: number; to: number }) => text.slice(0, from) + "\u0000".repeat(to - from) + text.slice(to);
 const plain = (digits: string) => Number(digits.replace(/,/g, ""));
 
 /** What the number that ends at `end` counts, and where that ends. */

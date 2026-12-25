@@ -103,7 +103,7 @@ describe("시군 next to each other", () => {
 describe("one 시군 or a few over the years", () => {
   it("has a line for every number asked for", () => {
     const table = regionYears({ regions: ["전주시"], indicators: ["학생수", "교원 1인당 학생수"] });
-    expect([table.title, table.rowTitle, ...names(table)]).toEqual(["전주시 학생수와 교원 1인당 학생수, 2022~2026년", "지표", "2022년", "2023년", "2024년", "2025년", "2026년", "변화", "변화율"]);
+    expect([table.title, table.rowTitle, ...names(table)]).toEqual(["전주시 학생수와 교원 1인당 학생수, 2022~2026년", "지표", "2022년", "2023년", "2024년", "2025년", "2026년", "2022→2026 변화", "2022→2026 변화율"]);
     expect(lines(table)).toEqual(["학생수 80,259명 78,622명 76,763명 74,099명 70,444명 −9,815명 −12.2%", "교원 1인당 학생수 12.6명 12.3명 11.9명 11.6명 11.1명 −1.6명 -"]);
     expect(table.rows.every(({ about }) => about[0] === "52110")).toBe(true);
   });
@@ -175,7 +175,7 @@ describe("one school", () => {
 
   it("tells its five surveys, its place among its peers and what else is known", () => {
     const table = findSchool({ name: "전주초등학교" });
-    expect([table.title, table.rowTitle, ...names(table)]).toEqual(["전주초등학교, 2022~2026년", "항목", "2022년", "2023년", "2024년", "2025년", "2026년", "변화"]);
+    expect([table.title, table.rowTitle, ...names(table)]).toEqual(["전주초등학교, 2022~2026년", "항목", "2022년", "2023년", "2024년", "2025년", "2026년", "2022→2026 변화"]);
     expect(lines(table)[0]).toBe("학생 217명 260명 270명 257명 228명 +11명");
     expect(table.rows.map((line) => line.name)).toEqual(["학생", "신입생", "학급", "학급당 학생", "교원", "교원 1인당 학생", "특수학급"]);
     expect(table.notes).toEqual(["전주시에 있는 초등학교입니다.", "전주시 초등학교 75곳 가운데 학생 수 48위입니다. 가운데 값은 305명입니다."]);
@@ -183,7 +183,7 @@ describe("one school", () => {
 
   it("does not guess between schools", () => {
     const many = findSchool({ name: "전주" });
-    expect([many.title, many.rows.length, many.notes]).toEqual(["이름에 ‘전주’가 들어가는 학교", 8, ["이 밖에 144곳이 더 있습니다."]]);
+    expect([many.title, many.rows.length, many.notes]).toEqual(["이름에 ‘전주’가 들어가는 학교", 8, ["모두 152곳 가운데 8곳입니다."]]);
     expect(many.hint).toContain("어느 학교");
     // One that fits is the one.
     expect(findSchool({ name: "중앙초", region: "군산시" }).title).toBe("군산중앙초등학교, 2022~2026년");
