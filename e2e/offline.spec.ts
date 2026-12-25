@@ -44,8 +44,12 @@ test.describe("한 번 연 지도", () => {
     const { address, takeAway } = await borrow(baseURL!);
     await openAndKeep(page, request, address);
     await takeAway();
+    const lost: string[] = [];
+    page.on("requestfailed", (one) => lost.push(`${one.url()} ${one.failure()?.errorText}`));
+    page.on("pageerror", (error) => lost.push(error.message));
     await page.goto(`${address}/?region=52110&year=2022`);
-    await ready(page);
+    // Twice in WebKit the app did not start here, and never when watched. The next time this says what was missing.
+    await ready(page).catch((error: Error) => { throw new Error([error.message, ...lost].join("\n")); });
     await expect(page.getByRole("status").filter({ hasText: "이 기기에 저장해 둔 자료입니다" })).toBeVisible();
     await expect(page.getByTestId("topbar-reference-date")).toHaveText("기준 2022-04-01");
   });
