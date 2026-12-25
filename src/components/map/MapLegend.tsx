@@ -1,5 +1,5 @@
 import MetricLegend from "@/components/panels/MetricLegend";
-import { growsWithValue, lightsLegend, marksOf } from "@/lib/legend";
+import { growsWithValue, legendOnMap, lightsLegend, marksOf } from "@/lib/legend";
 import { metricRadius, metricReferenceValues, type MapMetricSpec } from "@/lib/mapMetrics";
 import { ACTIVE_PROFILE } from "@/lib/profiles";
 import { chartHeight, chartValueText, type SchoolChartMetric } from "@/lib/schools/chart";
@@ -8,10 +8,12 @@ import { SCENE_NAMES, type Scene } from "./scene";
 import type { SchoolChart } from "./useMapSettings";
 
 /** Describes the marks that are really on the map: lights, a density field, dots, columns or 시군 areas. */
-export default function MapLegend({ metric, raised, turnover, scene, schoolChart, chartMetric, years, issue, zoom, density, densityUnavailable, columnsVisible, contextSchools, schoolSelected, selectedRegionSummary }: {
+export default function MapLegend({ metric, raised, plates, turnover, scene, schoolChart, chartMetric, years, issue, zoom, density, densityUnavailable, columnsVisible, contextSchools, schoolSelected, selectedRegionSummary }: {
   metric: MapMetricSpec;
   /** What stands on the schools in the city scene; null on the plain map. */
   raised: "lights" | "pillars" | null;
+  /** The 시군 are solid plates of land, not a tint over the map. */
+  plates: boolean;
   /** Lights that went out and came on since the first survey. */
   turnover: Turnover | null;
   scene: Scene;
@@ -34,7 +36,7 @@ export default function MapLegend({ metric, raised, turnover, scene, schoolChart
       ? metricReferenceValues(metric.maximum).map((value) => ({ value, size: metricRadius(value, metric.maximum) }))
       : undefined;
   const lights = raised === "lights" ? lightsLegend(metric) : null;
-  const legend = lights?.items ?? metric.legend;
+  const legend = lights?.items ?? legendOnMap(metric, plates);
   return (
     <MetricLegend
       metric={legend === metric.legend ? metric : { ...metric, legend }}

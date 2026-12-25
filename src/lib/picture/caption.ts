@@ -8,7 +8,7 @@ import { ACTIVE_PROFILE } from "../profiles";
 import { isRegionCode, regionName } from "../geo/regions";
 import { indicatorById } from "../indicators/registry";
 import type { IssueMapModel } from "../issues/types";
-import { lightsLegend, type LegendItem, type MapMarks } from "../legend";
+import { legendOnMap, lightsLegend, type LegendItem, type MapMarks } from "../legend";
 import { METRIC_RAMP, metricValueText, type MapMetricSpec } from "../mapMetrics";
 import { SCHOOL_LEVEL_NAMES } from "../schoolVisuals";
 import type { School } from "../schools/types";
@@ -51,8 +51,8 @@ const SCHOOL_PLACES = "한국교육시설안전원";
 const BORDERS = "통계청 SGIS(vuski/admdongkor)";
 const TERRAIN = "Mapzen Terrain Tiles(USGS·NOAA) 가공";
 
-function legendOf(metric: MapMetricSpec, marks: MapMarks): PictureCaption["legend"] {
-  const { kind, legend: items } = metric;
+function legendOf(metric: MapMetricSpec, marks: MapMarks, world: boolean): PictureCaption["legend"] {
+  const { kind } = metric;
   if (marks === "density") return { key: "상대 집중도", ramp: true, items: METRIC_RAMP.map((color, i) => ({ color, label: i === 0 ? "낮음" : i === METRIC_RAMP.length - 1 ? "높음" : "" })) };
   if (marks === "lights") {
     const { label, items: lights } = lightsLegend(metric);
@@ -62,7 +62,7 @@ function legendOf(metric: MapMetricSpec, marks: MapMarks): PictureCaption["legen
   const key = marks === "region" ? "시군 단위"
     : kind === "category" || marks === "points" ? `${mark} 하나 = 학교 1곳`
     : `${mark} ${marks === "circles" ? "넓이" : "높이"}는 값에 비례`;
-  return { key, ramp: false, items };
+  return { key, ramp: false, items: legendOnMap(metric, world) };
 }
 
 export function pictureCaption({ bundle, indicatorId, metric, issue = null, region = null, compare = null, school = null, level = "all", name = "", marks, world }: PictureOf): PictureCaption {
@@ -90,7 +90,7 @@ export function pictureCaption({ bundle, indicatorId, metric, issue = null, regi
       ...(compare ? [`비교: ${regionText(compare)}`] : []),
       ...(shown.length ? [`지도에 표시: ${shown.join(", ")}`] : []),
     ],
-    legend: legendOf(metric, marks),
+    legend: legendOf(metric, marks, world),
     // Special schools have a mark of their own wherever special education is on the map, counted or not.
     note: metric.specialEducation && !metric.note.includes("◆") ? `◆는 특수학교입니다. ${metric.note}` : metric.note,
     source: [

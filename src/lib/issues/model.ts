@@ -24,6 +24,8 @@ const CATEGORY: Record<Designation, IssueColor> = {
   attention: [242, 140, 98, 115],
   none: [57, 79, 98, 70],
 };
+/** How much of the map the colour of a 시군 hides, of 255. */
+const TINT = 130;
 const PURPLE = [
   [48, 58, 108],
   [70, 87, 154],
@@ -180,12 +182,12 @@ export function buildIssueModel(
       const end = value < 0 ? [242, 140, 98] : [114, 229, 189];
       return [
         ...end.map((v, i) => Math.round([48, 58, 82][i] + (v - [48, 58, 82][i]) * strength)),
-        130,
+        TINT,
       ] as IssueColor;
     }
     return [
       ...PURPLE[Math.min(4, Math.floor((value / max) * 5))],
-      130,
+      TINT,
     ] as IssueColor;
   };
   const regions = raw.map((r) => ({
@@ -230,17 +232,18 @@ export function buildIssueModel(
       color: colorOf(value),
     }));
   } else if (isResourceMetric(metric)) {
-    const ticks = max <= 5
-      ? Array.from({ length: max + 1 }, (_, i) => i)
-      : [0, ...Array.from({ length: 5 }, (_, i) => Math.ceil(((i + 1) * max) / 5))];
-    legend = [...new Set(ticks)].map((value) => ({
-      label: formatIssueValue(metric, value),
-      color: colorOf(value),
+    // Up to five, every number is a class of its own. Above that the five colours stand for several each.
+    const classes = max <= 5
+      ? Array.from({ length: max + 1 }, (_, i) => [i, i])
+      : Array.from({ length: 5 }, (_, i) => [Math.ceil((i * max) / 5), i === 4 ? max : Math.ceil(((i + 1) * max) / 5) - 1]);
+    legend = classes.map(([low, high]) => ({
+      label: `${low === high ? "" : `${low}–`}${formatIssueValue(metric, high)}`,
+      color: colorOf(low),
     }));
   } else {
     legend = Array.from({ length: 5 }, (_, i) => ({
       label: `${((max * i) / 5).toFixed(1)}–${((max * (i + 1)) / 5).toFixed(1)}`,
-      color: [...PURPLE[i], 100] as IssueColor,
+      color: [...PURPLE[i], TINT] as IssueColor,
     }));
   }
   if (raw.some((r) => r.value === null))

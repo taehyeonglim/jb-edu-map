@@ -433,6 +433,7 @@ export default function DeckMap({
         key={highlightedSchoolId ?? "overview"}
         metric={metric}
         raised={raised}
+        plates={world.backend !== null && (zoom < STREET_FROM || !settings.roads)}
         turnover={turnover}
         scene={scene}
         schoolChart={schoolChart}

@@ -9,7 +9,7 @@ import { INDICATORS } from "@/lib/indicators/registry";
 import { issueById, PUBLISHED_ISSUES as ISSUES } from "@/lib/issues/registry";
 import { buildIssueModel } from "@/lib/issues/model";
 import type { EducationIssuesFile } from "@/lib/issues/types";
-import { marksOf } from "@/lib/legend";
+import { marksOf, onPaper } from "@/lib/legend";
 import { buildMapMetric } from "@/lib/mapMetrics";
 import { pictureCaption, pictureName, type PictureOf } from "@/lib/picture/caption";
 
@@ -75,6 +75,14 @@ describe("what a saved picture says about itself", () => {
     expect(flat("students_total", false)).toBe("points");
     expect(flat("students_per_class", true)).toBe("points");
     expect(flat("rural_school_share", true)).toBe("region");
+  });
+
+  it("has the colours of the 시군 as they are in the picture", () => {
+    const share = (world: boolean) => caption({ indicatorId: "rural_school_share", marks: "region", world }).legend.items;
+    const { legend } = buildMapMetric(bundle, "rural_school_share", null, facts);
+    expect(share(true)).toEqual(legend);
+    // Flat, the night of the map shines through them.
+    expect(share(false)).toEqual(legend.map((item) => ({ ...item, color: onPaper(item.color) })));
   });
 
   it("explains the diamonds, also where special schools are not counted", () => {

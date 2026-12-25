@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import { render, screen } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { beforeAll, describe, expect, it } from "vitest";
 
 import MapLegend from "@/components/map/MapLegend";
@@ -8,6 +8,7 @@ import type { DataBundle } from "@/lib/data/types";
 import { buildIssueModel } from "@/lib/issues/model";
 import { issueById } from "@/lib/issues/registry";
 import type { EducationIssuesFile } from "@/lib/issues/types";
+import { onPaper } from "@/lib/legend";
 import { buildMapMetric } from "@/lib/mapMetrics";
 import { schoolChartMetric } from "@/lib/schools/chart";
 
@@ -21,7 +22,7 @@ function show(props: Partial<Parameters<typeof MapLegend>[0]>, issue?: [id: stri
     <MapLegend
       metric={buildMapMetric(bundle, "students_total", model, facts)}
       chartMetric={schoolChartMetric("students_total", issue?.[1], facts)}
-      raised={null} turnover={null} scene="city" schoolChart="auto" years={[2022, 2026]} issue={!!issue} zoom={9}
+      raised={null} plates={false} turnover={null} scene="city" schoolChart="auto" years={[2022, 2026]} issue={!!issue} zoom={9}
       density={false} densityUnavailable={false} columnsVisible={false} contextSchools={false} schoolSelected={false}
       {...props}
     />,
@@ -65,6 +66,20 @@ describe("범례", () => {
   it("그 수를 받는 동안에는 자리만 비워 둔다", () => {
     show({ raised: "lights", turnover: { place: "전북 전체", since: 2022, counts: null } });
     expect(screen.getByTestId("light-turnover")).toHaveClass("invisible");
+  });
+
+  it("시군 색은 지도에 보이는 대로 보여준다", () => {
+    const swatches = (plates: boolean) => {
+      const legend = show({ scene: plates ? "city" : "flat", plates }, ["regional-sustainability", "designation"]);
+      const colours = within(legend).getAllByText(/지역$|지정 없음$/).map((label) => (label.previousElementSibling as HTMLElement).style.backgroundColor);
+      cleanup();
+      return colours;
+    };
+    const { legend } = buildIssueModel(bundle, facts, issueById("regional-sustainability")!, "designation");
+    const css = (colour: readonly number[]) => `rgb(${colour.slice(0, 3).join(", ")})`;
+    expect(swatches(true)).toEqual(legend.map(({ color }) => css(color)));
+    // On the flat map the night shines through.
+    expect(swatches(false)).toEqual(legend.map(({ color }) => css(onPaper(color))));
   });
 
   it("빛이 없는 지도에서는 빛을 말하지 않는다", () => {
