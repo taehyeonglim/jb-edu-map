@@ -54,6 +54,8 @@ describe("what a school page says first", () => {
   it("keeps former names and places", () => {
     expect(sheet("B000011631").notes).toEqual(["옛 이름은 학산고등학교입니다(2023년까지)."]);
     expect(sheet("B000026490").notes).toEqual(["2023년까지는 다른 곳(덕진동)에 있었습니다."]);
+    // This one went away and came back: in 2022 it stood where it stands now.
+    expect(sheet("B000030828").notes).toEqual(["2023~2024년에는 다른 곳(해신동)에 있었습니다."]);
   });
 });
 

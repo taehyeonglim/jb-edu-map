@@ -6,7 +6,7 @@
 import type { DataBundle } from "../data/types";
 import type { EducationIssuesFile, SchoolIssueFacts } from "../issues/types";
 import type { School } from "../schools/types";
-import type { ClosedSchool, SchoolHistory, SchoolHistoryFile, YearlyField } from "./types";
+import type { ClosedSchool, FormerSite, SchoolHistory, SchoolHistoryFile, YearlyField } from "./types";
 
 function yearIndex(history: SchoolHistoryFile, year: number): number {
   const index = history.years.indexOf(year);
@@ -76,11 +76,16 @@ export function turnover(history: SchoolHistoryFile, field: YearlyField, from: n
   return sum;
 }
 
+/** The surveys at a former site: "2023년까지", or "2023~2024년" where the school had stood in its present place before. */
+export function periodAt({ from, to }: FormerSite, firstSurvey: number): string {
+  return from <= firstSurvey ? `${to}년까지` : `${from < to ? `${from}~` : ""}${to}년`;
+}
+
 /** What was different about a school in earlier surveys, for its card on the newest one. */
-export function changesBefore({ formerNames = [], formerSites = [] }: SchoolHistory): string[] {
+export function changesBefore({ formerNames = [], formerSites = [] }: SchoolHistory, firstSurvey: number): string[] {
   return [
     ...formerNames.map(({ name, until }) => `${until}년까지 ${name}`),
-    ...(formerSites.length ? [`${formerSites[formerSites.length - 1].to}년까지 다른 위치`] : []),
+    ...formerSites.slice(-1).map((site) => `${periodAt(site, firstSurvey)} 다른 위치`),
   ];
 }
 

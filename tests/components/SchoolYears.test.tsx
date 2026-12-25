@@ -52,6 +52,11 @@ it("says that a school has moved", async () => {
   expect(await screen.findByText("2023년까지 다른 위치")).toBeInTheDocument();
 });
 
+it("does not say that a school had always been elsewhere before it came back", async () => {
+  await open("군산영광중학교");
+  expect(await screen.findByText("2023~2024년 다른 위치")).toBeInTheDocument();
+});
+
 it("says what a school of an earlier survey became", async () => {
   await open("부안초등학교", "?year=2022");
   expect(await screen.findByText("지금 이름 고창부안초등학교")).toBeInTheDocument();

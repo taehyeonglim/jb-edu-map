@@ -10,7 +10,7 @@ export default function SchoolYears({ school }: { school: School }) {
   const history = useSchoolHistory();
   const past = history && historyOf(history, school.id);
   const since = changesSince(school);
-  const notes = since.length || !past ? since : changesBefore(past);
+  const notes = since.length || !past ? since : changesBefore(past, history.years[0]);
   const max = Math.max(1, ...(past?.students ?? []).map((value) => value ?? 0));
   if (!past && !notes.length && error) return null;
 

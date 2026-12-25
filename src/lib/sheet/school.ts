@@ -2,6 +2,7 @@
 import { formatInt } from "../format";
 import { regionName } from "../geo/regions";
 import type { SchoolHistory } from "../history/types";
+import { periodAt } from "../history/year";
 import { ACTIVE_PROFILE } from "../profiles";
 import type { School } from "../schools/types";
 import { SCHOOL_LEVEL_NAMES } from "../schoolVisuals";
@@ -57,7 +58,10 @@ function notesOf({ formerNames = [], formerSites = [] }: SchoolHistory, small: b
   return [
     ...(small ? ["소규모학교(학생 60명 이하)"] : []),
     ...formerNames.map(({ name, until }) => `옛 이름은 ${name}입니다(${until}년까지).`),
-    ...formerSites.map((site) => `${site.to}년까지는 다른 곳${site.near ? `(${site.near})` : ""}에 있었습니다.`),
+    ...formerSites.map((site) => {
+      const period = periodAt(site, years[0]);
+      return `${period}${period.endsWith("까지") ? "는" : "에는"} 다른 곳${site.near ? `(${site.near})` : ""}에 있었습니다.`;
+    }),
     ...(near ? [`위치는 ${near} 중심으로 어림했습니다.`] : []),
   ];
 }
