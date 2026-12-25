@@ -81,7 +81,10 @@ describe("the numbers of a school", () => {
   });
 
   it("does not count children with special needs one by one", () => {
-    for (const id of [JEONJU, "kedi:450061771"]) expect(JSON.stringify(sheet(id))).not.toContain("특수교육대상");
+    // In one school the number can point at one child. Every row of every page is named here, so that none comes in unnoticed.
+    const pages = schoolSlugs().map((slug) => schoolSheet(slug)!);
+    expect([...new Set(pages.flatMap(({ rows }) => rows.map(({ label }) => label)))]).toEqual(["신입생", "학급", "학급당 학생", "교원", "교원 1인당 학생", "특수학급"]);
+    expect(JSON.stringify(pages)).not.toMatch(/특수학급 학생|특수교육대상/);
   });
 });
 
