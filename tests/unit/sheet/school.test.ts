@@ -47,7 +47,10 @@ describe("what a school page says first", () => {
 
   it("names the place and the kind of school", () => {
     expect(sheet(JEONJU)).toMatchObject({ name: "전주초등학교", kind: "초등학교", region: { code: "52110", name: "전주시" }, open: true, notes: [] });
-    expect(sheet("B000022891")).toMatchObject({ kind: "초등학교 분교장", notes: ["소규모학교(학생 60명 이하)"] });
+    // The number of 소규모학교 leaves out branch schools, however small they are.
+    expect(sheet("B000022891")).toMatchObject({ kind: "초등학교 분교장", notes: [] });
+    const small = schools.find((school) => school.small && !school.branch && !history.schools[school.id].formerNames && !history.schools[school.id].formerSites)!;
+    expect(sheet(small.id).notes).toEqual(["소규모학교(학생 60명 이하)"]);
     expect(sheet("closed:geumam-gunsan")).toMatchObject({ open: false, notes: ["위치는 서수면 중심으로 어림했습니다."] });
   });
 

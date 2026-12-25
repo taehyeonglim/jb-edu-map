@@ -121,7 +121,7 @@ export function schoolSheet(slug: string): SchoolSheet | null {
     region: { code: regionCode, name: regionName(regionCode) },
     open: !!school,
     lead: leadOf(past, closed?.closedIn),
-    notes: notesOf(past, school?.small ?? false, closed?.near),
+    notes: notesOf(past, !!school?.small && !school.branch, closed?.near),
     students: past.students,
     rows: rowsOf(past, level === "special"),
     among: school ? amongOf(school) : null,
