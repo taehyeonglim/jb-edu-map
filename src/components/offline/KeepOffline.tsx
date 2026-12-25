@@ -21,21 +21,13 @@ async function start() {
   active?.postMessage({ type: "CACHE_URLS", payload: { urlsToCache } });
 }
 
-async function stop() {
-  const registration = await navigator.serviceWorker.getRegistration("/");
-  if (!registration) return;
-  await registration.unregister();
-  for (const name of await caches.keys()) await caches.delete(name);
-}
-
 /** Has a service worker keep a copy of the app on this device, so that the map opens without a connection. */
 export default function KeepOffline({ ready }: { ready: boolean }) {
   useEffect(() => {
-    if (!ready || !("serviceWorker" in navigator) || !published()) return;
-    const off = process.env.NEXT_PUBLIC_OFFLINE === "off";
-    if (!off && savesData()) return;
-    // The map works without either, for example in a private window.
-    const timer = setTimeout(() => void (off ? stop() : start()).catch(() => {}), SETTLE_MS);
+    // Switched off, the worker removes itself: lib/offline/forget.ts.
+    if (!ready || process.env.NEXT_PUBLIC_OFFLINE === "off" || !("serviceWorker" in navigator) || !published() || savesData()) return;
+    // The map works without it, for example in a private window.
+    const timer = setTimeout(() => void start().catch(() => {}), SETTLE_MS);
     return () => clearTimeout(timer);
   }, [ready]);
   return null;

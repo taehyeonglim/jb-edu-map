@@ -5,9 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import KeepOffline from "@/components/offline/KeepOffline";
 
 const register = vi.fn(async () => ({}));
-const unregister = vi.fn(async () => true);
 const active = { postMessage: vi.fn() };
-const forget = vi.fn(async () => true);
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -15,14 +13,12 @@ beforeEach(() => {
   vi.stubEnv("NEXT_PUBLIC_E2E", "");
   Object.defineProperty(navigator, "serviceWorker", {
     configurable: true,
-    value: { register, ready: Promise.resolve({ active }), getRegistration: async () => ({ unregister }) },
+    value: { register, ready: Promise.resolve({ active }) },
   });
-  vi.stubGlobal("caches", { keys: async () => ["the copy", "fonts"], delete: forget });
 });
 afterEach(() => {
   vi.useRealTimers();
   vi.unstubAllEnvs();
-  vi.unstubAllGlobals();
   vi.clearAllMocks();
   Reflect.deleteProperty(navigator, "serviceWorker");
   Reflect.deleteProperty(navigator, "connection");
@@ -56,13 +52,11 @@ describe("KeepOffline", () => {
     expect(register).not.toHaveBeenCalled();
   });
 
-  it("removes the worker and all it has kept when the feature is switched off", async () => {
+  it("starts nothing when the feature is switched off", async () => {
     vi.stubEnv("NEXT_PUBLIC_OFFLINE", "off");
     render(<KeepOffline ready />);
     await wait();
     expect(register).not.toHaveBeenCalled();
-    expect(unregister).toHaveBeenCalledOnce();
-    expect(forget.mock.calls).toEqual([["the copy"], ["fonts"]]);
   });
 
   it("does nothing while the app is developed", async () => {
