@@ -1,6 +1,6 @@
 /**
  * Parses every downloaded data/raw/kess-<year>.xlsx into
- * data/interim/kess-<year>.json ({ year, referenceDate, source, rows }).
+ * data/interim/kess-<year>.json ({ year, referenceDate, source, rows, grades }).
  * Years with no downloaded file are skipped (fetch-kess.ts logs why).
  * Processes one year at a time so each xlsx buffer/workbook can be garbage
  * collected before the next is read — a full national workbook is ~20k rows
@@ -54,7 +54,7 @@ async function main(): Promise<void> {
 
     console.log(`[parse-kess] reading ${rawPath} ...`);
     const buffer = readFileSync(rawPath);
-    const { referenceDate, rows, dropped } = readSchoolSheet(buffer, year);
+    const { referenceDate, rows, grades, dropped } = readSchoolSheet(buffer, year);
 
     const byLevel = rows.reduce<Record<string, number>>((acc, row) => {
       acc[row.level] = (acc[row.level] ?? 0) + 1;
@@ -68,7 +68,7 @@ async function main(): Promise<void> {
     const interimPath = path.join(INTERIM_DIR, `kess-${year}.json`);
     await writeFile(
       interimPath,
-      JSON.stringify({ year, referenceDate, source: { ...SOURCE, year }, rows }, null, 2),
+      JSON.stringify({ year, referenceDate, source: { ...SOURCE, year }, rows, grades }, null, 2),
     );
     console.log(`[parse-kess] wrote ${interimPath}`);
 

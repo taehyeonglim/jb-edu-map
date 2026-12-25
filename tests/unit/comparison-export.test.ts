@@ -8,7 +8,10 @@ import {
 } from "@/lib/comparison";
 import { comparisonCsv, schoolCsv, toCsv } from "@/lib/export";
 import { alignSeries, seriesSegments } from "@/lib/timeSeries";
+import type { SchoolHistoryFile } from "@/lib/history/types";
+import { bundleForYear } from "@/lib/history/year";
 import { buildIssueModel } from "@/lib/issues/model";
+import { buildMapMetric } from "@/lib/mapMetrics";
 import { PUBLISHED_ISSUES } from "@/lib/issues/registry";
 import type { EducationIssuesFile } from "@/lib/issues/types";
 import { parseCsv } from "../../scripts/pipeline/lib/csv";
@@ -75,6 +78,22 @@ describe("comparison and export contracts", () => {
         }
       }
     }
+  });
+
+  it("exports an earlier survey with its own date and marks places that are only approximate", () => {
+    const history = JSON.parse(readFileSync("public/data/school-history.json", "utf8")) as SchoolHistoryFile;
+    const past = bundleForYear(bundle, history, 2023);
+    const csv = schoolCsv(past.schools.schools, past.schools, { name: "", level: "all", regionCode: null }, "지표=학생수", buildMapMetric(past, "students_total", null, null));
+    expect(csv).not.toContain("2026-04-01");
+    const rows = parseCsv(csv.slice(1));
+    const cell = (name: string, column: string) => rows.find((row) => row[2] === name)![rows[0].indexOf(column)];
+    expect(cell("전라중학교", "통계기준일")).toBe("2023-04-01");
+    expect(cell("전라중학교", "위치상태")).toBe("위치 근사");
+    expect(cell("전라중학교", "위치출처")).toBe("덕진동 중심");
+    expect(cell("전라중학교", "위치기준일·확인일")).toBe("");
+    expect(cell("전라중학교", "조사 이후 변화")).toBe("그 뒤 지금 위치로 이전 · 위치 근사 · 덕진동 중심");
+    expect(cell("전주초등학교", "위치상태")).toBe("위치 있음");
+    expect(cell("전주초등학교", "조사 이후 변화")).toBe("");
   });
 
   it("exports every filtered school, including those without coordinates, with provenance", () => {

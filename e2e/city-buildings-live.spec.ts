@@ -41,7 +41,7 @@ test("live building scenes, picking, cache and movement metrics", async ({ page 
         frames++;if(now-start<2000) requestAnimationFrame(frame);else resolve();
       } requestAnimationFrame(frame);
     });
-    const gl=document.querySelector("canvas")?.getContext("webgl2");
+    const gl=document.querySelector<HTMLCanvasElement>("#deckgl-overlay")?.getContext("webgl2");
     const debug=gl?.getExtension("WEBGL_debug_renderer_info");
     return {fps:frames*1000/(performance.now()-start),renderer:debug && gl?.getParameter(debug.UNMASKED_RENDERER_WEBGL)};
   });
@@ -71,7 +71,7 @@ test("real buildings preserve school picking and both issue overlays", async ({p
   });
   expect(point.id).toBe("B000005959");
   expect(point.layer).toBe("schools");
-  const canvas=await page.locator("canvas").boundingBox();
+  const canvas=await page.locator("#deckgl-overlay").boundingBox();
   await page.mouse.click(canvas!.x+point.x,canvas!.y+point.y);
   await expect(page.getByRole("heading",{name:"전주초등학교"})).toBeVisible();
   await page.screenshot({path:"test-results/live-school-picking.png"});

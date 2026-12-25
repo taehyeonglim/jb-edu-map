@@ -106,7 +106,7 @@ test.describe("학교 클릭 후 드래그 종료", () => {
       { offset: 0, delay: 400, label: "점을 400ms 누른 뒤 놓기" },
     ]) {
       test(`${scene}: 학교 ${label} 후 버튼 없이 움직여도 지도가 고정된다`, async ({ page }) => {
-        await page.goto(`/?scene=${scene}&schoolChart=dots&region=52110&q=${encodeURIComponent("전주초등학교")}`);
+        await page.goto(`/?scene=${scene}&world=0&schoolChart=dots&region=52110&q=${encodeURIComponent("전주초등학교")}`);
         await expect(page.locator('[data-map-ready="true"]')).toBeAttached({ timeout: 20000 });
         await clickOnlySchoolPoint(page, offset, "mouse", delay);
         await expect(page.getByTestId("school-hud")).toContainText("전주초등학교");
@@ -121,7 +121,7 @@ test.describe("학교 클릭 후 드래그 종료", () => {
     }
 
     test(`${scene}: 학교 점에서 실제 드래그한 뒤 버튼을 놓으면 이동이 끝난다`, async ({ page }) => {
-      await page.goto(`/?scene=${scene}&schoolChart=dots&region=52110&q=${encodeURIComponent("전주초등학교")}`);
+      await page.goto(`/?scene=${scene}&world=0&schoolChart=dots&region=52110&q=${encodeURIComponent("전주초등학교")}`);
       await expect(page.locator('[data-map-ready="true"]')).toBeAttached({ timeout: 20000 });
       await clickOnlySchoolPoint(page);
       const before = await settledCamera(page);

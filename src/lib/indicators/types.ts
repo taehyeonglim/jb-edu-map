@@ -125,7 +125,11 @@ export interface ManifestSource {
 /** Written to public/data/manifest.json; tells the UI which years exist per indicator. */
 export interface Manifest {
   latestYear: number;
-  indicators: Record<string, { years: number[] }>;
+  indicators: Record<string, {
+    years: number[];
+    /** The largest value of a single school in any of `years`, so heights and colours mean the same in each of them. Absent for indicators that count schools or have no yearly survey. */
+    schoolMax?: number;
+  }>;
   builtAt: string;
   /** Every named data source (KESS, 학교 위치, 폐교재산, 경계) — see ManifestSource. */
   sources: ManifestSource[];

@@ -1,0 +1,114 @@
+/* Pages about one school or one 시군: documents that scroll, next to a map that never does. */
+.sheet {
+  --light: #ffb254;
+  /* Shared parts of the app paint their gaps in the colour they stand on. */
+  --panel-fill: var(--color-paper);
+  --gutter: max(20px, calc((100vw - 1120px) / 2));
+  min-height: 100dvh;
+  padding-bottom: 96px;
+  overflow-x: clip;
+  line-height: 1.7;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.sheet a { color: var(--color-accent-text); text-underline-offset: .2em; text-decoration: underline; text-decoration-color: rgba(131,230,239,.35); }
+.sheet a:hover { text-decoration-color: currentColor; }
+
+.sheet-top { position: relative; z-index: 2; padding: 12px var(--gutter); }
+.sheet-top a { display: inline-flex; align-items: center; min-height: 44px; color: var(--color-ink); font-weight: 700; text-decoration: none; }
+.sheet-top a::before { content: ""; width: 12px; height: 12px; margin: 0 14px 0 3px; border: 1px solid var(--color-accent); box-shadow: inset 0 0 6px rgba(67,207,224,.4); transform: rotate(45deg); }
+
+.sheet-lead { position: relative; z-index: 1; padding: 20px var(--gutter) 0; }
+.sheet h1 { font-size: clamp(2.25rem, 1.5rem + 3.2vw, 4rem); font-weight: 700; line-height: 1.15; letter-spacing: -.045em; text-wrap: balance; }
+.sheet-say { margin-top: 14px; font-size: clamp(1.25rem, 1rem + .9vw, 1.625rem); line-height: 1.5; letter-spacing: -.02em; text-wrap: pretty; }
+.sheet-note { margin-top: 8px; color: var(--color-ink-muted); text-wrap: pretty; }
+.sheet .sheet-go { display: inline-flex; align-items: center; min-height: 48px; margin-top: 22px; padding-inline: 22px; border-radius: 3px; background: var(--color-accent); color: #04121c; font-weight: 700; text-decoration: none; }
+.sheet .sheet-go:hover { background: var(--color-accent-text); }
+
+/* The picture dissolves into the page on every side. A phone shows the part of it around the place. */
+.sheet-photo { position: relative; width: 175vw; margin: -12px 0 -40px max(-75vw, calc(14vw - var(--x) * 175vw)); aspect-ratio: 1200 / 630; }
+.sheet-photo img, .sheet-photo svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.sheet-photo img { mask: linear-gradient(transparent, #000 24%, #000 86%, transparent) intersect, linear-gradient(90deg, transparent, #000 8%, #000 97%, transparent); }
+.sheet-photo path { fill: rgba(235,245,252,.13); stroke: var(--color-ink); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.sheet-mark, .sheet-photo nav a { position: absolute; left: calc(var(--x) * 100%); top: calc(var(--y) * 100%); }
+/* A name hangs under its circle, shifted so that it never leaves the picture. The box is as large as what it shows: the browser takes a picture of it on the way to the next page. */
+.sheet-mark { z-index: 1; width: max-content; pointer-events: none; transform: translate(-50%, -50%); }
+.sheet-mark:has(i) { transform: translate(calc(var(--x) * -100%), -13px); }
+.sheet-mark i { display: block; width: 26px; height: 26px; margin: 0 0 7px calc(var(--x) * 100% - 13px); border: 2px solid var(--color-ink); border-radius: 50%; box-shadow: 0 0 0 1px rgba(4,12,20,.7), inset 0 0 0 1px rgba(4,12,20,.7); animation: sheet-find 900ms cubic-bezier(.2,.7,.2,1) backwards 250ms; }
+.sheet-mark span { display: block; padding: 3px 9px; border: 1px solid var(--color-accent); border-radius: 3px; background: rgba(8,20,33,.9); font-size: .8125rem; font-weight: 600; line-height: 1.5; white-space: nowrap; }
+.sheet .sheet-photo nav a { display: grid; place-items: center; min-width: 44px; min-height: 32px; color: var(--color-ink); font-size: .75rem; font-weight: 600; text-decoration: none; text-shadow: 0 0 3px #04121c, 0 0 8px #04121c, 0 1px 2px #04121c; white-space: nowrap; transform: translate(-50%, -50%); }
+.sheet .sheet-photo nav a:hover { color: var(--color-accent-text); text-decoration: underline; }
+@keyframes sheet-find { from { opacity: 0; transform: scale(5); } }
+
+/* In front of the picture, whose soft edge reaches below the first heading. */
+.sheet-section { position: relative; padding: 72px var(--gutter) 0; }
+.sheet h2 { font-size: clamp(1.375rem, 1.15rem + 1vw, 1.875rem); font-weight: 700; line-height: 1.35; letter-spacing: -.035em; text-wrap: balance; }
+
+/* The lights stand on the line above the years. */
+.sheet-years { width: 100%; margin-top: 32px; table-layout: fixed; border-collapse: collapse; font-size: clamp(.8125rem, .7rem + .4vw, 1rem); letter-spacing: -.01em; text-align: left; }
+/* No percentage here: a table with fixed columns ignores those inside clamp(). */
+.sheet-years thead td { width: clamp(4.5rem, 16vw, 14rem); }
+.sheet-years thead th { vertical-align: bottom; color: var(--color-ink-muted); font-weight: 400; }
+.sheet-years thead span { display: block; margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--color-line); }
+.sheet-years thead th:last-child, .sheet-years td:last-child { color: var(--color-ink); }
+.sheet-lights { display: block; width: calc(100% - 14px); max-width: 128px; }
+.sheet-years tbody th { padding: 10px 12px 10px 0; color: var(--color-ink-muted); font-weight: 400; line-height: 1.4; }
+/* With words kept together, Safari would break 70,444 after its comma. */
+.sheet-years tbody td { padding: 10px 0; color: var(--color-ink-muted); word-break: normal; }
+.sheet-years tbody tr + tr > * { border-top: 1px solid rgba(54,82,106,.5); }
+.sheet-years tbody tr:first-child > * { padding-block: 2px 14px; }
+.sheet-years tbody tr:first-child td { font-size: clamp(.8125rem, .4rem + 1.7vw, 1.75rem); font-weight: 600; letter-spacing: -.04em; }
+
+.sheet-sizes { position: relative; margin-top: 40px; }
+.sheet-sizes p { position: relative; width: max-content; max-width: 100%; font-size: .875rem; font-weight: 600; }
+.sheet-sizes svg { display: block; width: 100%; border-bottom: 1px solid var(--color-line); }
+.sheet-sizes line { stroke: var(--light); stroke-width: 1; vector-effect: non-scaling-stroke; }
+.sheet-sizes circle { fill: #64859b; }
+.sheet-sizes circle[data-mine="true"] { fill: var(--light); }
+.sheet-sizes ul { position: relative; height: 1.7em; color: var(--color-ink-muted); font-size: .8125rem; }
+.sheet-sizes li { position: absolute; padding-inline: 5px; border-left: 1px solid var(--color-line); line-height: 1.2; white-space: nowrap; }
+.sheet-sizes li[data-end="true"] { border-width: 0 1px 0 0; transform: translateX(-100%); }
+
+.sheet-near { max-width: 720px; margin-top: 20px; }
+.sheet-near li { display: grid; grid-template-columns: minmax(0, 1fr) 5.5em 5.5em; align-items: baseline; column-gap: 12px; padding-block: 10px; border-top: 1px solid rgba(54,82,106,.5); color: var(--color-ink-muted); }
+.sheet-near span, .sheet-schools span, .sheet-ranking span:last-child { text-align: right; }
+
+.sheet-grades { max-width: 720px; margin-top: 20px; }
+.sheet-grades .bg-accent { background: var(--light); }
+
+.sheet-level { margin-top: 32px; }
+.sheet-level h3 { font-size: 1.125rem; font-weight: 700; }
+.sheet-schools { margin-top: 10px; columns: 300px 3; column-gap: 40px; }
+.sheet-schools li { display: grid; grid-template-columns: minmax(0, 1fr) 4.2em 3.2em; align-items: baseline; padding-block: 6px; border-top: 1px solid rgba(54,82,106,.4); break-inside: avoid; color: var(--color-ink-muted); font-size: .9375rem; line-height: 1.5; }
+.sheet-schools span:nth-child(2) { color: var(--color-ink); }
+
+.sheet-ranking { max-width: 720px; margin-top: 20px; }
+.sheet-ranking li { display: grid; grid-template-columns: 4.5em minmax(0, 1fr) 5.5em; align-items: center; column-gap: 12px; min-height: 40px; }
+.sheet-ranking i { display: block; height: 14px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--light); opacity: .42; }
+.sheet-ranking [aria-current] i { opacity: 1; }
+
+.sheet-sources { margin-top: 14px; color: var(--color-ink-muted); font-size: .9375rem; }
+.sheet-sources li + li { margin-top: 6px; }
+
+@media (min-width: 900px) {
+  .sheet-lead { padding-right: 46vw; }
+  /* The text stands in the dark sky of the picture, left of the lights and above the islands. */
+  .sheet-photo { width: min(100vw, 1440px); margin: calc(min(100vw, 1440px) * -.17) auto calc(min(100vw, 1440px) * -.03); }
+  .sheet-section { padding-top: 96px; }
+  .sheet-hero + .sheet-section { padding-top: 0; }
+  .sheet-mark span { font-size: .9375rem; }
+  .sheet .sheet-photo nav a { font-size: .875rem; }
+  .sheet-years { margin-top: 48px; }
+}
+
+/* From page to page: the name that was chosen grows into the title, the mark moves over the picture, and the rest fades. */
+.sheet h1 { width: fit-content; }
+::view-transition { pointer-events: none; }
+/* A name that is on the next page too, but further down than the window, has nowhere to move to. */
+::view-transition-old(.sheet-move):only-child { display: none; }
+::view-transition-group(.sheet-move) { animation-duration: 480ms; animation-timing-function: cubic-bezier(.3, .7, .1, 1); }
+@media (prefers-reduced-motion: reduce) {
+  .sheet-mark i { animation: none; }
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation-duration: 0s !important; animation-delay: 0s !important; }
+}

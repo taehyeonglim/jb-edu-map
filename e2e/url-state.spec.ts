@@ -1,7 +1,7 @@
 import { openPanel, docShot, expect, test } from "./fixtures";
 
 async function waitForMapReady(page: import("@playwright/test").Page) {
-  await expect(page.locator("canvas")).toBeVisible({ timeout: 15000 });
+  await expect(page.locator("#deckgl-overlay")).toBeVisible({ timeout: 15000 });
   await expect(page.locator('[data-map-ready="true"]')).toBeAttached({ timeout: 20000 });
 }
 
@@ -56,7 +56,7 @@ test("navigating directly to ?indicator=teachers_total starts on that indicator"
 test("legend distinguishes student density from regional quantile counts", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/?world=0");
   await openPanel(page);
   await page.getByRole("tab", { name: "시군 통계" }).click();
   await waitForMapReady(page);

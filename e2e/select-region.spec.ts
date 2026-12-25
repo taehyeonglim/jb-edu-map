@@ -5,7 +5,7 @@ import { openPanel, docShot, expect, test } from "./fixtures";
 import type { Page } from "@playwright/test";
 
 async function waitForMapReady(page: Page) {
-  await expect(page.locator("canvas")).toBeVisible({ timeout: 15000 });
+  await expect(page.locator("#deckgl-overlay")).toBeVisible({ timeout: 15000 });
   await expect(page.locator('[data-map-ready="true"]')).toBeAttached({ timeout: 20000 });
   // CI Linux fix (ci-linux-fixes branch, see ci-fix-report.md) — also wait
   // for data-labels-ready, i.e. an actual deck.gl render frame that
@@ -176,7 +176,7 @@ test.describe("시군 선택", () => {
         }
         throw new Error('No exposed Jeonju region surface near its label');
       }, labelPoint);
-      const canvas = page.locator("canvas").first();
+      const canvas = page.locator("#deckgl-overlay");
       const box = await canvas.boundingBox();
       if (!box) throw new Error("canvas has no bounding box");
       return { x: box.x + pixel[0], y: box.y + pixel[1] };

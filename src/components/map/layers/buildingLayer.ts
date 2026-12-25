@@ -2,6 +2,7 @@ import { TileLayer, _Tileset2D as Tileset2D } from "@deck.gl/geo-layers";
 import { GeoJsonLayer } from "@deck.gl/layers";
 import { ClipExtension, type ClipExtensionProps } from "@deck.gl/extensions";
 import type { BuildingProperties, BuildingTile } from "@/lib/buildings/types";
+import type { BuildingSource } from "@/lib/buildings/vworld";
 import { BUILDING_EXTENT } from "@/lib/buildings/tiles";
 
 /** Fixed-zoom tiles have no fallback parents: cancel every offscreen request immediately. */
@@ -18,29 +19,25 @@ export class BuildingTileset extends Tileset2D {
 const extensions = [new ClipExtension()];
 export function makeBuildingLayer(options: {
   mobile: boolean; issueActive: boolean; retry: number;
+  source: BuildingSource;
   onStatus: (id: string, error: boolean, fetchedAt?: string) => void;
 }) {
+  const room = options.mobile ? { tiles: 32, bytes: 24 * 1024 * 1024 } : { tiles: 64, bytes: 64 * 1024 * 1024 };
   return new TileLayer<BuildingTile>({
     id: `buildings-${options.retry}`,
     TilesetClass: BuildingTileset,
     minZoom: 16, maxZoom: 16, tileSize: 512, extent: BUILDING_EXTENT,
     visibleMinZoom: options.mobile ? 16 : 15.5,
     maxRequests: options.mobile ? 2 : 4,
-    maxCacheSize: options.mobile ? 32 : 64,
-    maxCacheByteSize: (options.mobile ? 24 : 64) * 1024 * 1024,
+    maxCacheSize: room.tiles,
+    maxCacheByteSize: room.bytes,
     refinementStrategy: "no-overlap",
     pickable: false,
     // Rebuild only the sublayers when the issue overlay changes; retain tile data.
     updateTriggers: { getFillColor: options.issueActive },
     getTileData: async ({ index, signal, id }) => {
       try {
-        const response = await fetch(`/api/buildings/v1/16/${index.x}/${index.y}`, { signal });
-        if (!response.ok) throw new Error("Building tile unavailable");
-        const raw = await response.text();
-        const tile = JSON.parse(raw) as BuildingTile;
-        if (tile.type !== "FeatureCollection" || !tile.metadata?.complete || !Array.isArray(tile.features)) throw new Error("Incomplete building tile");
-        // Conservative decoded-data budget, distinct from GPU memory.
-        tile.byteLength = raw.length * 4;
+        const tile = await options.source(index.x, index.y, room, signal);
         if (!signal?.aborted) options.onStatus(id, false, tile.metadata.fetchedAt);
         return tile;
       } catch (error) {

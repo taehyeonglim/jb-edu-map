@@ -20,7 +20,7 @@ test("default city emphasizes the student distribution and opens tools on demand
 }) => {
   const errors: string[] = [];
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("/");
+  await page.goto("/?world=0");
   await ready(page);
   await expect(page.getByRole("complementary")).not.toBeVisible();
   await expect(page.getByTestId("metric-legend")).toContainText("165,958명");
@@ -44,7 +44,7 @@ test("default city emphasizes the student distribution and opens tools on demand
 test("school selection switches density to values, keeping the statewide scale", async ({
   page,
 }) => {
-  await page.goto("/");
+  await page.goto("/?world=0");
   await openPanel(page);
   await page
     .getByRole("searchbox", { name: "학교명 검색" })
@@ -56,7 +56,7 @@ test("school selection switches density to values, keeping the statewide scale",
     )
     .toBeCloseTo(16, 2);
   await expect.poll(() => layerIds(page)).not.toContain("education-density");
-  await expect(page.getByTestId("metric-legend")).toContainText("1,607명");
+  await expect(page.getByTestId("metric-legend")).toContainText("1,704명");
   await openMapSettings(page);
   await page.getByRole("radio", { name: "원통", exact: true }).click();
   await expect.poll(() => layerIds(page)).toContain("school-columns");
@@ -85,6 +85,7 @@ test("special education keeps its scope across panels and uses distinct school s
   await page.getByRole("tab", { name: "학교 탐색", exact: true }).click();
   await expect(page.getByTestId("metric-legend")).toContainText("559학급");
   await page.reload();
+  await ready(page);
   await expect(page.getByTestId("metric-legend")).toContainText("559학급");
   await page.getByRole("button", { name: "학생 분포", exact: true }).click();
   await expect(page).not.toHaveURL(/issue=/);
@@ -127,12 +128,14 @@ test("a GPU without float blending uses readable school values instead of clippe
   page,
 }) => {
   await page.addInitScript(() => {
-    const original = WebGL2RenderingContext.prototype.getExtension;
-    WebGL2RenderingContext.prototype.getExtension = function (name: string) {
+    // @types/webxr (via @types/three) adds an overload that hides the string one.
+    const proto = WebGL2RenderingContext.prototype as { getExtension(name: string): unknown };
+    const original = proto.getExtension;
+    proto.getExtension = function (name) {
       return name === "EXT_float_blend" ? null : original.call(this, name);
     };
   });
-  await page.goto("/");
+  await page.goto("/?world=0");
   await ready(page);
   await expect(page.getByTestId("metric-legend")).toContainText(
     "이 기기에서는 학교별 수치로 표시합니다",

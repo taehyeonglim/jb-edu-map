@@ -17,6 +17,16 @@ const TOOLTIP_STYLE: Partial<CSSStyleDeclaration> = {
   fontSize: "13px",
 };
 
+/** Room a tooltip needs beside the pointer, in pixels. Its longest line is a school's pupils, classes and class size. */
+const ROOM = { width: 270, height: 140 };
+
+/** deck.gl puts every tooltip right below the pointer, where the edge of the map would cut it off. */
+function placeAt({ x, y, viewport }: PickingInfo): Partial<CSSStyleDeclaration> {
+  if (!viewport) return {};
+  const beside = (at: number, room: number) => (room < at ? "calc(-100% - 12px)" : "16px");
+  return { transform: `translate(${x}px, ${y}px) translate(${beside(x, viewport.width - ROOM.width)}, ${beside(y, viewport.height - ROOM.height)})` };
+}
+
 const HTML_ESCAPES: Record<string, string> = {
   "&": "&amp;",
   "<": "&lt;",
@@ -30,12 +40,12 @@ function escapeHtml(value: string): string {
 }
 
 /** Shared line-list -> tooltip HTML assembly: the first line renders bold as the title, every subsequent line as its own `<div>` (a single line with an embedded "\n" can't be split into separate HTML lines, hence the list shape instead of one formatted string). */
-function renderLines(lines: string[]): TooltipResult {
+function renderLines(lines: string[], info: PickingInfo): TooltipResult {
   const [title, ...rest] = lines;
   const body = rest.map((line) => `<div>${escapeHtml(line)}</div>`).join("");
   return {
     html: `<div><strong>${escapeHtml(title)}</strong>${body}</div>`,
-    style: TOOLTIP_STYLE,
+    style: { ...TOOLTIP_STYLE, ...placeAt(info) },
   };
 }
 
@@ -54,7 +64,7 @@ export function makeTooltip(linesOf: (code: string) => string[] | null) {
     if (!code) return null;
     const lines = linesOf(code);
     if (!lines || lines.length === 0) return null;
-    return renderLines(lines);
+    return renderLines(lines, info);
   };
 }
 
@@ -71,6 +81,6 @@ export function makeSchoolTooltip(linesOf: (school: School) => string[]) {
     if (!school) return null;
     const lines = linesOf(school);
     if (lines.length === 0) return null;
-    return renderLines(lines);
+    return renderLines(lines, info);
   };
 }

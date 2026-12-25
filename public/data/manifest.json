@@ -8,7 +8,8 @@
         2024,
         2025,
         2026
-      ]
+      ],
+      "schoolMax": 1704
     },
     "schools_total": {
       "years": [
@@ -26,7 +27,8 @@
         2024,
         2025,
         2026
-      ]
+      ],
+      "schoolMax": 64
     },
     "students_per_class": {
       "years": [
@@ -35,7 +37,8 @@
         2024,
         2025,
         2026
-      ]
+      ],
+      "schoolMax": 30.566666666666666
     },
     "teachers_total": {
       "years": [
@@ -44,7 +47,8 @@
         2024,
         2025,
         2026
-      ]
+      ],
+      "schoolMax": 123
     },
     "students_per_teacher": {
       "years": [
@@ -53,7 +57,8 @@
         2024,
         2025,
         2026
-      ]
+      ],
+      "schoolMax": 19.146067415730336
     },
     "site_area_per_student": {
       "years": [
@@ -62,7 +67,8 @@
         2024,
         2025,
         2026
-      ]
+      ],
+      "schoolMax": 18941
     },
     "classrooms_per_school": {
       "years": [
@@ -71,7 +77,8 @@
         2024,
         2025,
         2026
-      ]
+      ],
+      "schoolMax": 135
     },
     "small_schools": {
       "years": [
@@ -116,7 +123,8 @@
         2024,
         2025,
         2026
-      ]
+      ],
+      "schoolMax": 34
     },
     "special_students": {
       "years": [
@@ -125,7 +133,8 @@
         2024,
         2025,
         2026
-      ]
+      ],
+      "schoolMax": 206
     },
     "students_change_5y": {
       "years": [
@@ -148,7 +157,7 @@
       ]
     }
   },
-  "builtAt": "2026-09-22T08:25:48.348Z",
+  "builtAt": "2026-12-23T13:22:43.617Z",
   "sources": [
     {
       "name": "한국교육개발원 교육통계서비스(KESS) 교육기본통계 학교별 데이터셋",

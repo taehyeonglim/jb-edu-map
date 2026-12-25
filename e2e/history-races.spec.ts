@@ -3,7 +3,7 @@ import { test, expect, openPanel } from "./fixtures";
 const cases = [
   { name: "tab", role: "tab" as const, label: "시군 통계", parameter: "view", value: "statistics" },
   { name: "chart", role: "radio" as const, label: "점", parameter: "schoolChart", value: "dots" },
-  { name: "scene", role: "radio" as const, label: "평면", parameter: "scene", value: "flat" },
+  { name: "scene", role: "radio" as const, label: "평면 지도", parameter: "scene", value: "flat" },
   { name: "region", role: "button" as const, label: "지역 조건 해제", parameter: "region", value: null },
   { name: "issue", role: "button" as const, label: "특수교육", parameter: "issue", value: "special-education" },
   { name: "school", role: "button" as const, label: "전주초등학교", parameter: "school", value: "B000005959" },

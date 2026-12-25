@@ -5,7 +5,7 @@ import { schoolChartMetric } from "./schools/chart";
 import { INDICATORS, indicatorById } from "./indicators/registry";
 import { METRIC_LABELS } from "./issues/registry";
 import { displayLabel, valueMap } from "./stats";
-import { makeColorScale, paletteFor } from "./colors";
+import { paletteFor, regionColorScale } from "./colors";
 import { PROVINCE_CODE, REGION_CODES } from "./geo/regions";
 import { ACTIVE_PROFILE } from "./profiles";
 import { formatWithUnit } from "./tooltipText";
@@ -27,6 +27,8 @@ export interface MapMetricSpec {
   color: (school: School) => MetricColor;
   regionColor: (code: string) => MetricColor;
   legend: { label: string; color: MetricColor }[];
+  /** What one light stands for in the city scene. No colour of its own means that of the school. Null when the value does not count people. */
+  light: { person: string; color: MetricColor | null } | null;
 }
 
 export const METRIC_RAMP: MetricColor[] = [
@@ -43,6 +45,12 @@ export const SPECIAL_RAMP: MetricColor[] = [
   [131, 152, 230, 255],
   [176, 185, 255, 255],
 ];
+/** Pupils are amber everywhere in the city scene, so other people must not be. */
+export const LIGHT_COLORS = {
+  student: [255, 178, 84, 255],
+  teacher: [114, 229, 189, 255],
+  special: [176, 185, 255, 255],
+} satisfies Record<string, MetricColor>;
 export const MISSING_COLOR: MetricColor = [96, 116, 134, 220];
 export const ZERO_COLOR: MetricColor = [57, 79, 98, 230];
 const number = (value: number) =>
@@ -77,13 +85,15 @@ const SCHOOL_LABEL_VOCABULARY = INDICATORS.map((metric) => `${metric.label}${met
 export function metricSchoolLabelCharset(metric: MapMetricSpec): string {
   return Array.from(new Set(`${SCHOOL_LABEL_VOCABULARY}${schoolLabelTitle(metric)}${metric.title}${metric.unit}`)).join("");
 }
-export function metricSchoolLabel(metric: MapMetricSpec, school: School): string {
-  if (metric.kind === "region") return school.name;
+export function metricValueText(metric: MapMetricSpec, school: School): string {
   const value = metric.value(school);
-  const text = value === null || !Number.isFinite(value) ? "자료 없음"
+  return value === null || !Number.isFinite(value) ? "자료 없음"
     : metric.kind === "category" ? value > 0 ? "해당" : "해당 없음"
     : `${number(value)}${metric.unit}`;
-  return `${school.name}\n${schoolLabelTitle(metric)} ${text}`;
+}
+export function metricSchoolLabel(metric: MapMetricSpec, school: School): string {
+  if (metric.kind === "region") return school.name;
+  return `${school.name}\n${schoolLabelTitle(metric)} ${metricValueText(metric, school)}`;
 }
 
 
@@ -99,13 +109,15 @@ export function buildMapMetric(
   const metric = schoolChartMetric(indicator, issue?.metric, facts);
   const value = metric?.value ?? (() => null);
   const population =
-    issue?.metric === "school-size" ? issue.schools :
+    issue && ["school-size", "decline-small"].includes(issue.metric) ? issue.schools :
     issue && ["special-classes", "special-students"].includes(issue.metric)
       ? bundle.schools.schools.filter((s) => s.level !== "special")
       : bundle.schools.schools;
   const values = population.map(value);
+  const surveys = issue ? [] : bundle.series[indicator]?.rows.map((row) => row.year) ?? [];
+  const span = surveys.length ? `${Math.min(...surveys)}~${Math.max(...surveys)}년` : null;
   const maximum = Math.max(
-    0,
+    issue ? 0 : bundle.manifest.indicators[indicator]?.schoolMax ?? 0,
     ...values.filter((v): v is number => v !== null && Number.isFinite(v)),
   );
   const kind: MapMetricKind = !metric
@@ -123,7 +135,7 @@ export function buildMapMetric(
     `${displayLabel(def, bundle.series)}${specialEducation ? " · 특수학교 포함" : ""}`;
   const unit = metric?.unit ?? def.unit;
   const map = valueMap(bundle.indicators[indicator]);
-  const regional = makeColorScale(def, map);
+  const regional = regionColorScale(bundle, def);
   const ramp = specialEducation ? SPECIAL_RAMP : METRIC_RAMP;
   const specialBreaks = specialEducation && kind === "value"
     ? (unit === "학급" ? SPECIAL_CLASS_BREAKS : SPECIAL_STUDENT_BREAKS) : null;
@@ -143,6 +155,8 @@ export function buildMapMetric(
     if (v === null || !Number.isFinite(v)) return MISSING_COLOR;
     if (v === 0) return ZERO_COLOR;
     if (kind === "category") return categoryColor;
+    // The colours on this map belong to the 시군.
+    if (issue?.regionOverlay) return METRIC_RAMP[0];
     if (specialBreaks) return ramp[specialBreaks.filter((end) => v > end).length];
     return ramp[Math.min(4, Math.floor((v / Math.max(1, maximum)) * 5))];
   };
@@ -242,14 +256,14 @@ export function buildMapMetric(
   const note =
     issue?.note ??
     (kind === "density"
-      ? "학교 위치를 기준으로 한 분포입니다. 거주지나 통학권을 뜻하지 않습니다."
+      ? `학교 위치를 기준으로 한 분포입니다. 거주지나 통학권을 뜻하지 않습니다. 최댓값은 ${span} 조사 기준.`
       : kind === "region"
-        ? `시군 전체 집계 · 학교별 값으로 배분하지 않습니다.${regional.colorBuckets === "quantile" && !change ? " 색 구간: 고유값 5분위." : ""}`
+        ? `시군 전체 집계 · 학교별 값으로 배분하지 않습니다.${change ? "" : span ? ` 색 구간: ${span} 값${regional.colorBuckets === "quantile" ? "의 5분위" : " 전체 범위"}.` : regional.colorBuckets === "quantile" ? " 색 구간: 고유값 5분위." : ""}`
         : kind === "category"
           ? "본교 기준 · 분교 제외. 학교수는 해당 여부로 표시합니다."
           : specialEducation
             ? "일반학교 특수학급과 특수학교를 포함한 집계 · ◆ 특수학교"
-            : `${ACTIVE_PROFILE.province.shortName} 전체 학교 기준 · 밝은 색은 큰 값이며 적정·과밀 판정이 아닙니다.`);
+            : `${ACTIVE_PROFILE.province.shortName} 전체 학교의 ${span ? `${span} ` : ""}최댓값 기준 · 밝은 색은 큰 값이며 적정·과밀 판정이 아닙니다.`);
   if (issue?.metric === "school-size") legend = [
     { label: "1~60명", color: SCHOOL_SIZE_COLORS[0] },
     { label: "61~999명", color: SCHOOL_SIZE_COLORS[1] },
@@ -274,6 +288,11 @@ export function buildMapMetric(
     color,
     regionColor,
     legend,
+    light: unit !== "명" || kind === "region" ? null
+      // The education issue leaves special schools out of its count.
+      : specialEducation ? { person: issue ? "특수학급 학생" : "특수학급·특수학교 학생", color: LIGHT_COLORS.special }
+      : !issue && indicator === "teachers_total" ? { person: "교원", color: LIGHT_COLORS.teacher }
+      : { person: "학생", color: issue?.metric === "school-size" ? null : LIGHT_COLORS.student },
     specialEducation,
     date: issue?.date ?? `기준 ${bundle.indicators[indicator].referenceDate}`,
     note,

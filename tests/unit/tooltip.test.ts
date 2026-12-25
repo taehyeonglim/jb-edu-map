@@ -60,4 +60,12 @@ describe("makeTooltip", () => {
       fontSize: "13px",
     });
   });
+
+  it("opens beside the pointer, on the side where the map has room for it", () => {
+    const getTooltip = makeTooltip(() => ["전주시", "값"]);
+    const transform = (x: number, y: number) => getTooltip({ ...infoFor("52110"), x, y, viewport: { width: 1000, height: 800 } } as unknown as PickingInfo)?.style.transform;
+    expect(transform(100, 200)).toBe("translate(100px, 200px) translate(16px, 16px)");
+    expect(transform(950, 200)).toBe("translate(950px, 200px) translate(calc(-100% - 12px), 16px)");
+    expect(transform(100, 780)).toBe("translate(100px, 780px) translate(16px, calc(-100% - 12px))");
+  });
 });

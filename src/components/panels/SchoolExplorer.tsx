@@ -1,6 +1,8 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
+import SchoolYears from "./SchoolYears";
 import type { SchoolsFile } from "@/lib/schools/types";
 import { downloadCsv, schoolCsv } from "@/lib/export";
 
@@ -17,6 +19,7 @@ import {
   SCHOOL_LEVEL_LABELS,
   SCHOOL_LEVEL_ORDER,
 } from "@/lib/schoolVisuals";
+import { schoolPath } from "@/lib/sheet/paths";
 
 export function SchoolLegend() {
   return (
@@ -59,7 +62,7 @@ export function SchoolDetail({
         <div>
           <p className="text-xs text-ink-muted">
             {regionName(school.regionCode as RegionCode)} ·{" "}
-            {SCHOOL_LEVEL_LABELS[school.level]}
+            {SCHOOL_LEVEL_LABELS[school.level]} · {school.status}
           </p>
           <h2 className="mt-1 font-semibold">{school.name}</h2>
         </div>
@@ -89,6 +92,7 @@ export function SchoolDetail({
           </div>
         ))}
       </dl>
+      <SchoolYears school={school} />
       {school.locationSource && (
         <div className="mt-3 text-xs text-ink-muted">
           <p>{school.locationSource.address}</p>
@@ -108,13 +112,22 @@ export function SchoolDetail({
           위치 자료 없음 · 지도에 표시할 수 없습니다.
         </p>
       )}
-      <button
-        type="button"
-        className="mt-3 min-h-10 text-xs font-semibold text-accent-text underline underline-offset-4"
-        onClick={() => onStatistics(school.regionCode as RegionCode)}
-      >
-        해당 시군 통계 보기
-      </button>
+      <div className="mt-3 flex flex-wrap gap-x-4 text-xs font-semibold text-accent-text">
+        <Link
+          href={schoolPath(school.id)}
+          prefetch={false}
+          className="flex min-h-10 items-center underline underline-offset-4"
+        >
+          페이지로 보기
+        </Link>
+        <button
+          type="button"
+          className="min-h-10 underline underline-offset-4"
+          onClick={() => onStatistics(school.regionCode as RegionCode)}
+        >
+          해당 시군 통계 보기
+        </button>
+      </div>
     </section>
   );
 }

@@ -10,7 +10,7 @@ const columns = (page: Page) => page.evaluate(() => {
 test("원통은 현재 지표에 비례하고 검색·점 전환·뒤로가기에 반응한다", async ({ page }) => {
   const errors: string[] = [];
   page.on("pageerror", e => errors.push(e.message));
-  await page.goto("/?schoolChart=columns&scene=city&region=52110");
+  await page.goto("/?schoolChart=columns&scene=city&region=52110&world=0");
   await openPanel(page);
   await openMapSettings(page);
   await expect(page.locator("#school-map")).toHaveAttribute("data-map-ready", "true");
@@ -31,7 +31,7 @@ test("원통은 현재 지표에 비례하고 검색·점 전환·뒤로가기�
   await openPanel(page);
   await openMapSettings(page);
   await expect(page.getByRole("radio", { name: "원통", exact: true })).toHaveAttribute("aria-checked", "true");
-  await page.goto("/?schoolChart=columns&scene=city&indicator=teachers_total&region=52110");
+  await page.goto("/?schoolChart=columns&scene=city&indicator=teachers_total&region=52110&world=0");
   await openPanel(page);
   await openMapSettings(page);
   await expect(page.getByTestId("school-chart-legend")).toContainText("원통 높이 · 교원수");
@@ -55,9 +55,9 @@ test("지역 전용 지표는 학교 위치를 별도 표시하고 평면·교�
   await page.goto("/?schoolChart=columns&scene=flat");
   await openPanel(page);
   await openMapSettings(page);
-  await expect(page.getByTestId("school-chart-legend")).toContainText("입체 현황판에서 표시");
+  await expect(page.getByTestId("school-chart-legend")).toContainText("입체 지도에서 표시");
   expect(await columns(page)).toHaveLength(0);
-  await page.goto("/?schoolChart=columns&scene=city&view=issues&issue=special-education&issueMetric=special-students");
+  await page.goto("/?schoolChart=columns&scene=city&view=issues&issue=special-education&issueMetric=special-students&world=0");
   await openPanel(page);
   await openMapSettings(page);
   await expect(page.getByTestId("school-chart-legend")).toContainText("일반학교 특수학급 학생수");
@@ -65,7 +65,7 @@ test("지역 전용 지표는 학교 위치를 별도 표시하고 평면·교�
 });
 
 test("원통 클릭은 학교를 선택하고 모바일에서도 전환할 수 있다", async ({ page }) => {
-  await page.goto("/?schoolChart=columns&scene=city&region=52110");
+  await page.goto("/?schoolChart=columns&scene=city&region=52110&world=0");
   await openPanel(page);
   await openMapSettings(page);
   await expect(page.locator("#school-map")).toHaveAttribute("data-map-ready", "true");
@@ -81,7 +81,10 @@ test("원통 클릭은 학교를 선택하고 모바일에서도 전환할 수 �
   });
   const bounds = (await page.locator("#school-map").boundingBox())!;
   await page.mouse.move(bounds.x + point.x, bounds.y + point.y);
-  await expect(page.locator(".deck-tooltip")).toContainText("학생수");
+  const tooltip = page.locator(".deck-tooltip");
+  await expect(tooltip).toContainText("학생수");
+  // deck.gl measures from a box that would otherwise lie below the map.
+  await expect(tooltip).toBeInViewport({ ratio: 1 });
   await page.mouse.click(bounds.x + point.x, bounds.y + point.y);
   await expect(page.getByRole("heading", { name: "전주초등학교" })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
@@ -95,7 +98,7 @@ test("원통 클릭은 학교를 선택하고 모바일에서도 전환할 수 �
 
 
 test("학교수는 낮은 동일 높이로 표시한다", async ({ page }) => {
-  await page.goto("/?schoolChart=columns&scene=city&region=52110&indicator=schools_total");
+  await page.goto("/?schoolChart=columns&scene=city&region=52110&indicator=schools_total&world=0");
   await openPanel(page);
   await openMapSettings(page);
   await expect(page.getByTestId("school-chart-legend")).toContainText("원통 1개 = 학교 1교 · 낮은 동일 높이");

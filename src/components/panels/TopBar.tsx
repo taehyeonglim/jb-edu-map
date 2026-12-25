@@ -1,6 +1,7 @@
 "use client";
 
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
+import { prepareFinder } from "@/components/find/Finder";
 import type { DataBundle } from "@/lib/data/types";
 import { ACTIVE_PROFILE } from "@/lib/profiles";
 
@@ -19,6 +20,8 @@ export interface TopBarProps {
    */
   indicatorId: string;
   onExploreIssues?: () => void;
+  onFind?: () => void;
+  onStory?: () => void;
   /** null while DataProvider is loading/erroring — IndicatorMenu and KpiTiles show skeletons in that case. */
   bundle: DataBundle | null;
 }
@@ -26,6 +29,10 @@ export interface TopBarProps {
 function SkeletonBar({ className }: { className: string }) {
   return <div aria-hidden className={`animate-pulse rounded bg-ink/10 ${className}`} />;
 }
+
+const never = () => () => {};
+/** The server cannot know the keyboard, so the keys appear once the page runs in the browser. */
+const useFindKeys = () => useSyncExternalStore(never, () => (/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘K" : "Ctrl K"), () => "");
 
 /**
  * The status-room header: title and indicator controls above a persistent
@@ -35,16 +42,19 @@ function SkeletonBar({ className }: { className: string }) {
  * in DOM order in the same stacking context and would otherwise paint over
  * an unstacked header).
  */
-export default function TopBar({ bundle, onExploreIssues }: TopBarProps) {
+export default function TopBar({ bundle, onExploreIssues, onFind, onStory }: TopBarProps) {
+  const findKeys = useFindKeys();
   const commandRef = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const header = commandRef.current;
     const shell = header?.closest<HTMLElement>(".cyber-shell");
     if (!header || !shell) return;
-    const measure = () => shell.style.setProperty("--map-top", `${Math.ceil(header.getBoundingClientRect().height) + 8}px`);
-    measure();
+    // 0 while the story hides it; what hangs below it stays where it was.
+    const hang = (height: number) => { if (height) shell.style.setProperty("--map-top", `${Math.ceil(height) + 8}px`); };
+    hang(header.getBoundingClientRect().height);
     if (typeof ResizeObserver === "undefined") return;
-    const observer = new ResizeObserver(measure);
+    // The height it brings. To measure again in here makes WebKit lay out newer content, and then report the change it could not deliver as an error.
+    const observer = new ResizeObserver(([{ borderBoxSize }]) => hang(borderBoxSize[0].blockSize));
     observer.observe(header);
     return () => { observer.disconnect(); shell.style.removeProperty("--map-top"); };
   }, []);
@@ -74,7 +84,19 @@ export default function TopBar({ bundle, onExploreIssues }: TopBarProps) {
       ) : (
         <SkeletonBar className="h-7 w-56" />
       )}
-
+      {bundle && onStory && (
+        <button type="button" className="cyber-story-button" aria-label="이야기로 보기" onClick={onStory}>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M4 2.5v11L13.5 8z" /></svg>
+          이야기
+        </button>
+      )}
+      {bundle && onFind && (
+        <button type="button" className="cyber-find-button" aria-label="찾기" aria-keyshortcuts="Meta+K Control+K" onClick={onFind} onPointerEnter={prepareFinder} onFocus={prepareFinder}>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 2.5a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9zM10.4 10.4 14 14" /></svg>
+          <span aria-hidden="true">찾기</span>
+          {findKeys && <kbd aria-hidden="true">{findKeys}</kbd>}
+        </button>
+      )}
     </header>
     <section aria-label="전북 교육 현황" className="cyber-kpi-rail flex min-w-0 items-center gap-3">
       <span className="hidden shrink-0 text-[11px] font-bold tracking-[0.08em] text-accent-text lg:block">전북 현황</span>
@@ -94,7 +116,7 @@ export default function TopBar({ bundle, onExploreIssues }: TopBarProps) {
         {bundle && kpiFile ? `기준 ${kpiFile.referenceDate}` : <SkeletonBar className="h-4 w-20" />}
       </span>
     </section>
-    {bundle && <MetricCommandRail />}
+    {bundle && <MetricCommandRail series={bundle.series} />}
     </div>
   );
 }

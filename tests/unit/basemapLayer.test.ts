@@ -50,6 +50,13 @@ describe("makeBasemapLayer", () => {
     expect(makeBasemapLayer("k", "base").props.data).toBe(vworldTileUrl("k", "Base", "png"));
   });
 
+  // deck.gl takes a tile that failed for a finished one and never asks again by itself.
+  it("asks for its tiles again each time the connection has come back", () => {
+    const trigger = (reconnects: number) => makeBasemapLayer("k", "night", reconnects).props.updateTriggers.getTileData;
+    expect(trigger(1)).toBe(trigger(1));
+    expect(trigger(2)).not.toBe(trigger(1));
+  });
+
   it("tileSize 256, minZoom 6, maxZoom 18, maxRequests 6, zoomOffset -1, maxCacheSize 64 (both modes)", () => {
     for (const tiles of ["satellite", "base"] as const) {
       const layer = makeBasemapLayer("mykey", tiles);

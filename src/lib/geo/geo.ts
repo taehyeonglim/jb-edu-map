@@ -113,6 +113,33 @@ export function unionBbox(
   return [minLng, minLat, maxLng, maxLat];
 }
 
+/**
+ * The outline that a rubber band around the features would take, as points at
+ * most `step` degrees apart. Unlike the bounding box it leaves out the empty
+ * corners, which is where the cards of the map can go.
+ */
+export function outlineOf(features: readonly Feature<Polygon | MultiPolygon, unknown>[], step = 0.05): Ring {
+  const points = features.flatMap((feature) => ringsOf(feature).flat()).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  const half = (sorted: Ring) => {
+    const chain: Ring = [];
+    for (const p of sorted) {
+      for (;;) {
+        const [a, b] = chain.slice(-2);
+        if (!b || (b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) > 0) break;
+        chain.pop();
+      }
+      chain.push(p);
+    }
+    return chain.slice(0, -1);
+  };
+  const corners = [...half(points), ...half(points.reverse())];
+  return corners.flatMap(([x, y], i): Ring => {
+    const [nextX, nextY] = corners[(i + 1) % corners.length];
+    const steps = Math.ceil(Math.hypot(nextX - x, nextY - y) / step) || 1;
+    return Array.from({ length: steps }, (_, k) => [x + ((nextX - x) * k) / steps, y + ((nextY - y) * k) / steps]);
+  });
+}
+
 /** Shoelace formula on a single ring, unsigned — a PLANAR (not geodesic) area, adequate for comparing two parts of the SAME small region against each other (Task 6, Section C.1: "구면 근사 없이 평면 shoelace 로 충분"). Never used across regions or as an absolute measurement. */
 function ringArea(ring: readonly Position[]): number {
   let sum = 0;

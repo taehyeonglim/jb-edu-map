@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 
 import TimeSeriesChart from "@/components/ui/TimeSeriesChart";
 import RegionComparison from "./RegionComparison";
@@ -12,11 +13,13 @@ import { buildIndicatorComparison } from "@/lib/comparison";
 import type { DataBundle } from "@/lib/data/types";
 import { REGION_CODES, regionName } from "@/lib/geo/regions";
 import { ACTIVE_PROFILE } from "@/lib/profiles";
+import { useYearOfChart } from "@/lib/history/YearProvider";
 import { GROUP_LABELS, GROUP_ORDER } from "@/lib/indicators/groups";
 import { indicatorById, INDICATORS } from "@/lib/indicators/registry";
 import type { IndicatorGroup, SchoolLevel } from "@/lib/indicators/types";
 import { SCHOOL_LEVEL_LABELS, SCHOOL_LEVEL_ORDER } from "@/lib/schoolVisuals";
 import type { School } from "@/lib/schools/types";
+import { regionPath } from "@/lib/sheet/paths";
 import { displayLabel, rank, referenceDateLabel, shareOfProvince, trend, valueMap, vsProvince } from "@/lib/stats";
 import { useMapQuery } from "@/lib/state/urlState";
 import { formatDelta, formatShare, formatWithUnit } from "@/lib/tooltipText";
@@ -65,6 +68,7 @@ interface OtherIndicatorRow {
  */
 export default function RegionPanel({ bundle, highlightedSchoolId, onHighlightSchool, showSchools = true, metric, facts }: RegionPanelProps) {
   const { indicatorId, regionCode, setIndicator, setRegion, compareRegion, setCompareRegion } = useMapQuery();
+  const yearOfChart = useYearOfChart();
   const [levelFilter, setLevelFilter] = useState<LevelFilter>("all");
   // fix round, review finding #3: reset the 학교급 filter back to "전체"
   // whenever the selected region changes — otherwise e.g. a "고" filter
@@ -161,7 +165,10 @@ export default function RegionPanel({ bundle, highlightedSchoolId, onHighlightSc
   return (
     <div className="text-ink">
       <div className="mb-3 flex items-start justify-between gap-2">
-        <h2 className="text-lg font-semibold">{regionName(regionCode)}</h2>
+        <div>
+          <h2 className="text-lg font-semibold">{regionName(regionCode)}</h2>
+          <Link href={regionPath(regionCode)} prefetch={false} className="inline-flex min-h-9 items-center text-xs font-semibold text-accent-text underline underline-offset-4">페이지로 보기</Link>
+        </div>
         <button
           type="button"
           aria-label="선택 해제"
@@ -211,7 +218,7 @@ export default function RegionPanel({ bundle, highlightedSchoolId, onHighlightSc
         region={regionCode} compare={compareRegion} onCompare={setCompareRegion}
         rows={compareRegion ? buildIndicatorComparison(bundle, regionCode, compareRegion) : []}
         selectedId={indicatorId} onIndicator={setIndicator}
-        conditions={`선택 지표=${label}; 시군 전체 집계; 지표별 최신 값`}
+        conditions={`선택 지표=${label}; 시군 전체 집계; 지표마다 적힌 기준일의 값`}
       />
 
       <div className="mb-4"><MetricDetailCharts bundle={bundle} indicator={indicatorId} region={regionCode} metric={metric} facts={facts} /></div>
@@ -225,6 +232,7 @@ export default function RegionPanel({ bundle, highlightedSchoolId, onHighlightSc
           unit={trendDef.unit}
           format={trendDef.format}
           onShowStudents={indicatorId === "students_change_5y" ? () => setIndicator("students_total") : undefined}
+          {...yearOfChart}
         />
       </div>
 

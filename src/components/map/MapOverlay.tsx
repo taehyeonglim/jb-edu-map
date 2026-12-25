@@ -110,7 +110,7 @@ export default function MapOverlay({
         <summary
           className={
             collapsible && !desktop
-              ? "cyber-frame ml-auto w-fit cursor-pointer px-3 py-2.5 text-xs"
+              ? "cyber-frame ml-auto w-fit cursor-pointer px-3 py-2.5 text-xs leading-[22px]"
               : "hidden"
           }
         >

@@ -1,16 +1,21 @@
 import type { School } from "./types";
 import type { SchoolLevel } from "../indicators/types";
 
+export type PositionedSchool = School & { lat: number; lng: number };
+export function hasCoordinates(school: School): school is PositionedSchool {
+  return school.lat !== null && school.lng !== null;
+}
+
 export interface SchoolFilters {
   name: string;
   regionCode: string | null;
   level: SchoolLevel | "all";
 }
 
-export function filterSchools(
-  schools: School[],
+export function filterSchools<S extends Pick<School, "id" | "name" | "level" | "regionCode">>(
+  schools: S[],
   filters: SchoolFilters,
-): School[] {
+): S[] {
   const query = filters.name.trim().normalize("NFC").toLocaleLowerCase("ko-KR");
   return schools
     .filter(

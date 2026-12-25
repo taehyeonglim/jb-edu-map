@@ -16,7 +16,9 @@ import dynamic from "next/dynamic";
 import type { DeckMapProps } from "./DeckMap";
 import MapErrorBoundary from "./MapErrorBoundary";
 import MapFallback from "./MapFallback";
+import { webglRenderer } from "@/components/world/capability";
 import { useBundle } from "@/lib/data/DataProvider";
+import { hasCoordinates } from "@/lib/schools/filter";
 
 const DeckMap = dynamic<DeckMapProps>(() => import("./DeckMap"), {
   ssr: false,
@@ -27,18 +29,8 @@ const DeckMap = dynamic<DeckMapProps>(() => import("./DeckMap"), {
   ),
 });
 
-/** Computed once and cached: WebGL2 support cannot change mid-session, so there's nothing to subscribe to. */
-let cachedWebGL2Ok: boolean | null = null;
-function hasWebGL2(): boolean {
-  if (cachedWebGL2Ok !== null) return cachedWebGL2Ok;
-  if (typeof document === "undefined") return true; // SSR uses the loading placeholder.
-  try {
-    cachedWebGL2Ok = !!document.createElement("canvas").getContext("webgl2");
-  } catch {
-    cachedWebGL2Ok = false;
-  }
-  return cachedWebGL2Ok;
-}
+const hasWebGL2 = () => webglRenderer() !== null;
+/** WebGL2 support cannot change mid-session, so there is nothing to subscribe to. */
 function subscribeNever(): () => void {
   return () => {};
 }
@@ -64,10 +56,10 @@ export default function MapShell(props: DeckMapProps) {
       bundle,
       selectedCode: props.selectedCode,
       onSelect: props.onSelect,
-      selectedSchool: (props.schools ?? bundle.schools.schools).find((school) =>
-        school.id === props.highlightedSchoolId && school.lat !== null && school.lng !== null) ?? null,
+      selectedSchool: props.selectedSchool && hasCoordinates(props.selectedSchool) ? props.selectedSchool : null,
       onSchoolClose: () => props.onHighlightSchool(null),
       onSchoolStatistics: props.onSchoolStatistics,
+      keepFocus: props.asking,
   };
 
   let content: ReactNode;

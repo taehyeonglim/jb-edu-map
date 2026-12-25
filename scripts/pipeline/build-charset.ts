@@ -8,11 +8,13 @@ import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import { REGIONS } from "../../src/lib/geo/regions";
+import type { SchoolHistoryFile } from "../../src/lib/history/types";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "../..");
 
 const SCHOOLS_JSON_PATH = path.join(ROOT, "public/data/schools.json");
+const HISTORY_JSON_PATH = path.join(ROOT, "public/data/school-history.json");
 const OUTPUT_PATH = path.join(ROOT, "public/data/charset.json");
 
 // Digits, common punctuation/units, and every Korean word the dashboard's
@@ -60,9 +62,18 @@ async function readSchoolNames(): Promise<string[]> {
     .filter((name): name is string => typeof name === "string");
 }
 
+/** Names only earlier surveys use: renamed and closed schools. */
+async function readFormerNames(): Promise<string[]> {
+  const { schools, closed } = JSON.parse(await readFile(HISTORY_JSON_PATH, "utf8")) as SchoolHistoryFile;
+  return [
+    ...closed.map((school) => school.name),
+    ...[...Object.values(schools), ...closed].flatMap((school) => school.formerNames ?? []).map((former) => former.name),
+  ];
+}
+
 async function main() {
   const regionNames = REGIONS.map((r) => r.name);
-  const schoolNames = await readSchoolNames();
+  const schoolNames = [...(await readSchoolNames()), ...(await readFormerNames())];
   const charset = buildCharset([...regionNames, ...schoolNames]);
 
   await writeFile(OUTPUT_PATH, JSON.stringify(charset));

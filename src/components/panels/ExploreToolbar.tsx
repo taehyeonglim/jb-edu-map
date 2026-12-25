@@ -3,6 +3,7 @@
 import { createSerializer } from "nuqs";
 import { useState } from "react";
 import { regionName } from "@/lib/geo/regions";
+import { useYear } from "@/lib/history/YearProvider";
 import { DEFAULT_INDICATOR_ID } from "@/lib/indicators/registry";
 import { SCHOOL_LEVEL_LABELS } from "@/lib/schoolVisuals";
 import { mapQueryParsers, useMapQuery } from "@/lib/state/urlState";
@@ -13,6 +14,9 @@ const chip =
 
 export default function ExploreToolbar({ title, compact = false }: { title: string; compact?: boolean }) {
   const query = useMapQuery();
+  // The address may ask for a year that is not on screen: one without a survey, or one that this metric does not have.
+  const { years, year } = useYear();
+  const earlier = years.length > 0 && year !== years[years.length - 1];
   const [status, setStatus] = useState("");
   const [fallback, setFallback] = useState(false);
   const shareUrl = () =>
@@ -20,6 +24,7 @@ export default function ExploreToolbar({ title, compact = false }: { title: stri
       q: query.search,
       schoolLevel: query.schoolLevel,
       indicator: query.indicatorId,
+      year: query.year,
       region: query.regionCode,
       compareRegion: query.compareRegion,
       view: query.view,
@@ -52,6 +57,15 @@ export default function ExploreToolbar({ title, compact = false }: { title: stri
         >
           지표: {title} ×
         </button>
+        {earlier && (
+          <button
+            className={chip}
+            aria-label="연도 조건 해제"
+            onClick={() => query.setYear(null)}
+          >
+            {year}년 ×
+          </button>
+        )}
         {query.regionCode ? (
           <button
             className={chip}

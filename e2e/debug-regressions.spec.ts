@@ -2,8 +2,8 @@ import { test, expect } from "./fixtures";
 
 test("실제 WebGL 손실을 안내하고 선택 상태를 유지한 채 평면으로 복구한다", async ({ page }) => {
   await page.goto("/?scene=city&region=52110&school=B000005959");
-  await expect(page.locator("#school-map")).toHaveAttribute("data-map-ready", "true");
-  await page.locator("canvas").evaluate((canvas: HTMLCanvasElement) => {
+  await expect(page.locator("#school-map")).toHaveAttribute("data-map-ready", "true", { timeout: 20_000 });
+  await page.locator("#deckgl-overlay").evaluate((canvas: HTMLCanvasElement) => {
     const extension = canvas.getContext("webgl2")?.getExtension("WEBGL_lose_context");
     if (!extension) throw new Error("Context-loss test requires WEBGL_lose_context");
     extension.loseContext();
@@ -13,9 +13,10 @@ test("실제 WebGL 손실을 안내하고 선택 상태를 유지한 채 평면�
   await expect(page).toHaveURL(/scene=flat/);
   await expect(page).toHaveURL(/school=B000005959/);
   await expect(page).toHaveURL(/region=52110/);
-  await expect(page.getByTestId("school-hud")).toContainText("전주초등학교");
-  await expect(page.locator("canvas")).toBeVisible();
-  expect(await page.locator("canvas").evaluate((canvas: HTMLCanvasElement) => canvas.getContext("webgl2")?.isContextLost())).toBe(false);
+  // The new map's first frame brings the card, which a software renderer may take seconds to draw.
+  await expect(page.getByTestId("school-hud")).toContainText("전주초등학교", { timeout: 20_000 });
+  await expect(page.locator("#deckgl-overlay")).toBeVisible();
+  expect(await page.locator("#deckgl-overlay").evaluate((canvas: HTMLCanvasElement) => canvas.getContext("webgl2")?.isContextLost())).toBe(false);
 });
 
 test("비율 단위와 지역소멸 기본 지표 이름을 정확히 표시한다", async ({ page }) => {

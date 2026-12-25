@@ -14,7 +14,7 @@ test("home page renders the flat school map with 14 regions and no console error
   await page.goto("/");
 
   await expect(page).toHaveTitle(/전북교육지도/);
-  await expect(page.locator("canvas")).toBeVisible({ timeout: 15000 });
+  await expect(page.locator("#deckgl-overlay")).toBeVisible({ timeout: 15000 });
   await expect(page.locator('[data-map-ready="true"]')).toBeAttached({ timeout: 20000 });
 
   // CI Linux fix (ci-linux-fixes branch, see ci-fix-report.md) — also wait

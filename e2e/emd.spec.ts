@@ -6,7 +6,7 @@ import type { Page } from "@playwright/test";
 test.describe.configure({ retries: process.env.CI ? 2 : 1 });
 
 async function waitForMapReady(page: Page) {
-  await expect(page.locator("canvas")).toBeVisible({ timeout: 15000 });
+  await expect(page.locator("#deckgl-overlay")).toBeVisible({ timeout: 15000 });
   await expect(page.locator('[data-map-ready="true"]')).toBeAttached({ timeout: 20000 });
 }
 

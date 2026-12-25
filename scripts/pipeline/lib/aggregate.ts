@@ -60,6 +60,17 @@ function sumField(rows: SchoolRow[], field: SchoolField): number {
   return rows.reduce((total, row) => total + (fieldValue(row, field) ?? 0), 0);
 }
 
+/** The largest value a single row has; undefined for aggregates no single school has a value of. */
+export function schoolMaximum(aggregate: Aggregate, rows: readonly SchoolRow[]): number | undefined {
+  if (aggregate.kind !== "sum" && aggregate.kind !== "ratio") return undefined;
+  return rows.reduce((max, row) => {
+    const value = aggregate.kind === "sum"
+      ? fieldValue(row, aggregate.field)
+      : (fieldValue(row, aggregate.numerator) ?? 0) / (fieldValue(row, aggregate.denominator) || Infinity);
+    return Math.max(max, value ?? 0);
+  }, 0);
+}
+
 function computeValue(aggregate: Aggregate, rows: SchoolRow[]): number | null {
   switch (aggregate.kind) {
     case "sum":

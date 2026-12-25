@@ -1,11 +1,11 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
-import { parseAsStringLiteral, useQueryState } from "nuqs";
+import { useQueryState } from "nuqs";
 import { readScenePref, writeScenePref, type Scene } from "./scene";
 import { afterFilterUpdate } from "@/lib/state/filterHistory";
-const parser = parseAsStringLiteral(["city", "flat"] as const);
+import { sceneParser } from "@/lib/state/urlState";
 export function useScene() {
-  const [urlScene, setUrlScene] = useQueryState("scene", parser.withOptions({ history: "push", shallow: true }));
+  const [urlScene, setUrlScene] = useQueryState("scene", sceneParser.withOptions({ history: "push", shallow: true }));
   const [issue] = useQueryState("issue");
   const [savedScene] = useState(readScenePref);
   const enabled = process.env.NEXT_PUBLIC_BUILDINGS_ENABLED !== "false";

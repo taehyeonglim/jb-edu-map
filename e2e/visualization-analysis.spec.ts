@@ -1,4 +1,5 @@
 import { test, expect } from "./fixtures";
+import { GROUP_LABELS } from "../src/lib/indicators/groups";
 import { INDICATORS } from "../src/lib/indicators/registry";
 import { readFileSync } from "node:fs";
 import type { School } from "../src/lib/schools/types";
@@ -6,19 +7,23 @@ import type { School } from "../src/lib/schools/types";
 test("every metric opens its analysis and a repeated selection reopens a closed panel", async ({ page }) => {
   test.setTimeout(90000);
   await page.goto("/?scene=flat");
-  await expect(page.locator('[data-map-ready="true"]')).toBeAttached();
+  await expect(page.locator('[data-map-ready="true"]')).toBeAttached({ timeout: 20000 });
   const rail = page.getByRole("navigation", { name: "전체 지도 지표" });
   for (const metric of INDICATORS) {
     const panel = page.getByRole("tabpanel", { name: "시군 통계", exact: true });
     if (await panel.isVisible()) await panel.evaluate(element => { element.scrollTop = element.scrollHeight; });
-    await rail.getByRole("button", { name: metric.label, exact: true }).click();
+    await rail.getByText(GROUP_LABELS[metric.group], { exact: true }).click();
+    // The one that compares two surveys carries their years.
+    const label = metric.id === "students_change_5y" ? /학생수 \d{4}→\d{4} 증감률/ : metric.label;
+    await rail.getByRole("button", { name: label, exact: true }).click();
     await expect(page.getByRole("tabpanel", { name: "시군 통계", exact: true })).toBeVisible();
     const summary = page.getByRole("region", { name: "선택 지표 요약" });
-    await expect(summary).toContainText(metric.id === "students_change_5y" ? /학생수 \d{4}→\d{4} 증감률/ : metric.label);
+    await expect(summary).toContainText(label);
     await expect(summary).toBeInViewport();
     await expect(page.getByRole("region", { name: /· 시군 비교$/ }).getByRole("button")).toHaveCount(14);
   }
   await page.getByRole("button", { name: "패널 닫기", exact: true }).click();
+  await rail.getByText(GROUP_LABELS.vulnerable, { exact: true }).click();
   await rail.getByRole("button", { name: "특수학급 학생수", exact: true }).click();
   await expect(page.getByRole("region", { name: "일반학교·특수학교 학생 수" })).toBeVisible();
   await expect(page.getByTestId("metric-legend")).toContainText("51명 이상");
@@ -26,7 +31,7 @@ test("every metric opens its analysis and a repeated selection reopens a closed 
 
 test("regional metrics distinguish school context from the selected value", async ({ page }) => {
   await page.goto("/?scene=flat&indicator=closed_schools");
-  await expect(page.locator('[data-map-ready="true"]')).toBeAttached();
+  await expect(page.locator('[data-map-ready="true"]')).toBeAttached({ timeout: 20000 });
   const toggle = page.getByRole("button", { name: "학교 위치 보기", exact: true });
   await expect(toggle).toHaveAttribute("aria-pressed", "false");
   await toggle.click();
@@ -38,7 +43,7 @@ test("regional metrics distinguish school context from the selected value", asyn
 test("mobile metric selection offers a summary before expanding the analysis", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/?scene=flat");
-  await expect(page.locator('[data-map-ready="true"]')).toBeAttached();
+  await expect(page.locator('[data-map-ready="true"]')).toBeAttached({ timeout: 20000 });
   await page.getByRole("combobox", { name: "교육현황 빠른 선택", exact: true }).selectOption("students_per_class");
   await expect(page.getByRole("button", { name: "분석 펼치기", exact: true })).toBeVisible();
   await expect(page.getByRole("dialog", { name: "학교 탐색 및 시군 통계" })).not.toBeVisible();

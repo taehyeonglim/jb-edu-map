@@ -24,6 +24,8 @@ const CATEGORY: Record<Designation, IssueColor> = {
   attention: [242, 140, 98, 115],
   none: [57, 79, 98, 70],
 };
+/** How much of the map the colour of a 시군 hides, of 255. */
+const TINT = 130;
 const PURPLE = [
   [48, 58, 108],
   [70, 87, 154],
@@ -180,12 +182,12 @@ export function buildIssueModel(
       const end = value < 0 ? [242, 140, 98] : [114, 229, 189];
       return [
         ...end.map((v, i) => Math.round([48, 58, 82][i] + (v - [48, 58, 82][i]) * strength)),
-        130,
+        TINT,
       ] as IssueColor;
     }
     return [
       ...PURPLE[Math.min(4, Math.floor((value / max) * 5))],
-      130,
+      TINT,
     ] as IssueColor;
   };
   const regions = raw.map((r) => ({
@@ -230,17 +232,18 @@ export function buildIssueModel(
       color: colorOf(value),
     }));
   } else if (isResourceMetric(metric)) {
-    const ticks = max <= 5
-      ? Array.from({ length: max + 1 }, (_, i) => i)
-      : [0, ...Array.from({ length: 5 }, (_, i) => Math.ceil(((i + 1) * max) / 5))];
-    legend = [...new Set(ticks)].map((value) => ({
-      label: formatIssueValue(metric, value),
-      color: colorOf(value),
+    // Up to five, every number is a class of its own. Above that the five colours stand for several each.
+    const classes = max <= 5
+      ? Array.from({ length: max + 1 }, (_, i) => [i, i])
+      : Array.from({ length: 5 }, (_, i) => [Math.ceil((i * max) / 5), i === 4 ? max : Math.ceil(((i + 1) * max) / 5) - 1]);
+    legend = classes.map(([low, high]) => ({
+      label: `${low === high ? "" : `${low}–`}${formatIssueValue(metric, high)}`,
+      color: colorOf(low),
     }));
   } else {
     legend = Array.from({ length: 5 }, (_, i) => ({
       label: `${((max * i) / 5).toFixed(1)}–${((max * (i + 1)) / 5).toFixed(1)}`,
-      color: [...PURPLE[i], 100] as IssueColor,
+      color: [...PURPLE[i], TINT] as IssueColor,
     }));
   }
   if (raw.some((r) => r.value === null))
@@ -251,7 +254,7 @@ export function buildIssueModel(
     : metric === "counselor-schools" ? "KESS 2026 학교별 정규 전문상담교사가 1명 이상인 본교 수입니다. 상담 이용 가능 시간이나 기간제·외부 상담인력을 뜻하지 않습니다."
     : metric === "school-size" ? "본교 기준 · 60명 이하 / 61~999명 / 1,000명 이상은 앱의 탐색 구간이며 과밀·부실 판정이 아닙니다. 휴교 포함, 분교 제외."
     : metric.startsWith("unused-") ? "자료에 수록된 폐교재산 기준입니다. 전체 폐교 이력이 아니며, 비율은 해당 지역 수록 재산을 분모로 합니다. 주소만 제공되므로 개별 위치는 표시하지 않습니다."
-    : metric === "decline-small" ? "면 색은 시군 학생수 증감률, 점은 학생 60명 이하 본교입니다. 서로 다른 집계 단위이며 통폐합 예정이나 정책 효과를 뜻하지 않습니다."
+    : metric === "decline-small" ? "면 색은 시군 학생수 증감률이고, 학교 표시는 학생 60명 이하 본교입니다. 서로 다른 집계 단위이며 통폐합 예정이나 정책 효과를 뜻하지 않습니다."
     : metric === "designation"
       ? "공식 지정 현황입니다. 지정 없음은 안전을 뜻하지 않으며, 지역 소멸을 예측하는 지수가 아닙니다."
       : metric === "student-change"
@@ -276,10 +279,10 @@ export function buildIssueModel(
       ? "시군의 색은 공식 명단의 AI 중점학교 수입니다. 학교 점을 누르면 해당 학교 정보를 볼 수 있습니다."
       : "시군의 색은 공식 명단에서 확인한 기관·신청 지역 수입니다. 지역을 누르면 이름과 주소·연락처를 볼 수 있습니다. 주소만 있는 기관은 점 위치를 표시하지 않습니다.")
       : ["librarian-schools", "counselor-schools"].includes(metric) ? "시군의 색은 해당 정규교사가 배치된 본교 수입니다. 학교 점을 누르면 해당 학교를 확인할 수 있습니다."
-      : metric === "school-size" ? "원의 크기는 학생 수, 색은 규모 구간입니다. 원을 누르면 학교별 수치를 볼 수 있습니다."
+      : metric === "school-size" ? "크기나 높이는 학생 수, 색은 규모 구간입니다. 학교를 누르면 학교별 수치를 볼 수 있습니다."
       : metric === "decline-small" ? "시군의 학생 증감률 위에 작은학교를 표시합니다. 주황 테두리는 신입생 0명 학교입니다."
       : metric.startsWith("unused-") ? "시군의 색이 진할수록 미활용 건수 또는 비율이 큽니다. 지역을 누르면 주소 목록을 확인할 수 있습니다."
-      : issue.id === "special-education" ? "보라색 원은 일반학교 특수학급, ◆는 특수학교입니다. 원 크기는 선택한 학생·학급 수입니다."
+      : issue.id === "special-education" ? "보라색 표시는 일반학교 특수학급, ◆는 특수학교입니다. 크기나 높이는 선택한 학생·학급 수입니다."
       : "시군을 선택해 지역 현황과 관련 학교를 함께 확인하세요.",
     metric,
     title,

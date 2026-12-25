@@ -1,16 +1,17 @@
 import { describe, expect, it, vi } from "vitest";
 import { buildingProperties } from "@/lib/buildings/types";
-import { fetchBuildingTile } from "@/lib/buildings/server";
-import { TILE_RANGE, validBuildingTile } from "@/lib/buildings/tiles";
+import { buildingSource, fetchBuildingTile, type Ask } from "@/lib/buildings/vworld";
+import { TILE_RANGE, tileBounds } from "@/lib/buildings/tiles";
 import { buildingsActive, scenePitch } from "@/components/map/scene";
 import { WebMercatorViewport } from "@deck.gl/core";
 import { BuildingTileset, makeBuildingLayer } from "@/components/map/layers/buildingLayer";
-import * as transport from "@/lib/buildings/transport";
-import { GET } from "@/app/api/buildings/v1/[z]/[x]/[y]/route";
 
 const row = (id: number) => ({ type: "Feature", id, geometry: { type: "Polygon", coordinates: [[[127,35],[127.001,35],[127,35.001],[127,35]]] }, properties: { height: "0", grnd_flr: "2" } });
-const page = (current = 1, total = 1, pages = 1, rows = [row(current)]) => Response.json({ response: { status: "OK", record: { total, current: rows.length }, page: { current, total: pages }, result: { featureCollection: { features: rows } } } });
+const page = (current = 1, total = 1, pages = 1, rows = [row(current)]) => JSON.stringify({ response: { status: "OK", record: { total, current: rows.length }, page: { current, total: pages }, result: { featureCollection: { features: rows } } } });
 const x = TILE_RANGE.minX, y = TILE_RANGE.minY;
+/** VWorld, giving these answers one after the other. */
+const vworld = (...answers: string[]) => { const ask = vi.fn<Ask>(); for (const answer of answers) ask.mockResolvedValueOnce(answer); return ask; };
+const from = (ask: Ask) => ({ key: "public-key", domain: "https://map.example", ask });
 
 describe("building contract", () => {
   it.each([
@@ -22,56 +23,104 @@ describe("building contract", () => {
   ])("normalizes %j without inventing heights", (raw, height, source) => {
     expect(buildingProperties("id", raw)).toMatchObject({ displayHeight: height, heightSource: source, rawHeight: raw.height });
   });
-  it("restricts coordinates to the province and one tile margin", () => {
-    expect(validBuildingTile(16,x,y)).toBe(true);
-    expect(validBuildingTile(15,x,y)).toBe(false);
-    expect(validBuildingTile(16,x-1,y)).toBe(false);
-    expect(validBuildingTile(16,x+0.1,y)).toBe(false);
+  it("asks for one tile with the public key, the address it is registered for and only what the map draws", async () => {
+    const ask = vworld(page());
+    await fetchBuildingTile(x, y, from(ask));
+    const address = new URL(ask.mock.calls[0][0]);
+    expect(address.origin + address.pathname).toBe("https://api.vworld.kr/req/data");
+    expect(Object.fromEntries(address.searchParams)).toEqual({
+      service: "data", request: "GetFeature", version: "2.0", data: "LT_C_BLDGINFO", format: "json", crs: "EPSG:4326",
+      size: "1000", page: "1", columns: "grnd_flr,height", geomFilter: `BOX(${tileBounds(x, y).join(",")})`,
+      key: "public-key", domain: "https://map.example",
+    });
   });
   it("reads all pages and preserves original geometry", async () => {
-    const fetcher = vi.fn().mockResolvedValueOnce(page(1,2,2)).mockResolvedValueOnce(page(2,2,2));
-    const tile = await fetchBuildingTile(x,y,{ key: "secret", fetcher });
-    expect(fetcher).toHaveBeenCalledTimes(2);
+    const ask = vworld(page(1,2,2), page(2,2,2));
+    const tile = await fetchBuildingTile(x, y, from(ask));
+    expect(ask.mock.calls.map(([address]) => new URL(address).searchParams.get("page"))).toEqual(["1", "2"]);
     expect(tile.features).toHaveLength(2);
     expect(tile.features[0].geometry).toEqual(row(1).geometry);
     expect(tile.metadata.complete).toBe(true);
-    expect(JSON.stringify(tile)).not.toContain("secret");
+    // Conservative decoded-data budget for all pages, distinct from GPU memory.
+    expect(tile.byteLength).toBe((page(1,2,2).length + page(2,2,2).length) * 4);
   });
   it.each([
-    () => page(1,2,1), () => page(1,9000,9),
-    () => Response.json({ response: { status: "ERROR" } }),
-  ])("rejects partial/over-budget/upstream failures", async (response) => {
-    await expect(fetchBuildingTile(x,y,{key: "secret",fetcher: vi.fn().mockResolvedValue(response())})).rejects.toThrow();
+    ["fewer buildings than announced", page(1,2,1)],
+    ["more pages than one tile may take", page(1,9000,9)],
+    ["a refusal", JSON.stringify({ response: { status: "ERROR", error: { code: "INCORRECT_KEY" } } })],
+    ["a building without a shape", page(1,1,1,[{ ...row(1), geometry: null as never }])],
+    ["something else", JSON.stringify("busy")],
+    ["nothing", "null"],
+    ["half an answer", '{"response": {'],
+  ])("shows no tile after %s", async (_what, answer) => {
+    await expect(fetchBuildingTile(x, y, from(vworld(answer)))).rejects.toThrow();
   });
   it("rejects repeated pages", async () => {
-    const fetcher = vi.fn().mockResolvedValueOnce(page(1,2,2)).mockResolvedValueOnce(page(1,2,2));
-    await expect(fetchBuildingTile(x,y,{key:"secret",fetcher})).rejects.toThrow();
+    await expect(fetchBuildingTile(x, y, from(vworld(page(1,2,2), page(1,2,2))))).rejects.toThrow();
   });
   it("returns a complete empty tile for NOT_FOUND", async () => {
-    const tile = await fetchBuildingTile(x,y,{key:"secret",fetcher:vi.fn().mockResolvedValue(Response.json({response:{status:"NOT_FOUND"}}))});
+    const tile = await fetchBuildingTile(x, y, from(vworld(JSON.stringify({ response: { status: "NOT_FOUND" } }))));
     expect(tile.features).toEqual([]);
     expect(tile.metadata.complete).toBe(true);
   });
   it("aborts the whole page sequence at the deadline", async () => {
-    const fetcher = vi.fn((_url, init) => new Promise<Response>((_resolve,reject) => init.signal.addEventListener("abort", () => reject(init.signal.reason))));
-    await expect(fetchBuildingTile(x,y,{key:"secret",fetcher,timeoutMs:10})).rejects.toThrow();
+    const ask = vi.fn<Ask>((_address, signal) => new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason))));
+    await expect(fetchBuildingTile(x, y, { ...from(ask), timeoutMs: 10 })).rejects.toThrow("VWorld took too long");
   });
-  it("redacts credentials from transport diagnostics", async () => {
-    vi.stubEnv("VWORLD_BUILDING_KEY", "private-test-credential");
-    const failed = vi.spyOn(transport, "fetchVworldPage").mockRejectedValue(new TypeError("fetch failed https://api.vworld.kr/req/data?key=private-test-credential"));
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    try {
-      const response = await GET(new Request("http://localhost/api"), {params:Promise.resolve({z:"16",x:String(x),y:String(y)})});
-      expect(response.status).toBe(502);
-      expect(response.headers.get("cache-control")).toBe("no-store");
-      expect(JSON.stringify(warn.mock.calls)).not.toContain("private-test-credential");
-      expect(JSON.stringify(warn.mock.calls)).not.toContain("api.vworld.kr");
-    } finally { warn.mockRestore(); failed.mockRestore(); vi.unstubAllGlobals(); vi.unstubAllEnvs(); }
+  it("asks nothing for a tile that has already left the screen", async () => {
+    const ask = vworld(page());
+    await expect(fetchBuildingTile(x, y, { ...from(ask), signal: AbortSignal.abort(new Error("gone")) })).rejects.toThrow("gone");
+    expect(ask).not.toHaveBeenCalled();
   });
-  it("never caches errors or accepts arbitrary geography", async () => {
-    const response = await GET(new Request("http://localhost/api"),{params:Promise.resolve({z:"16",x:"0",y:"0"})});
-    expect(response.status).toBe(400);
-    expect(response.headers.get("cache-control")).toBe("no-store");
+  it("does not ask for the next page when the tile has left the screen", async () => {
+    const left = new AbortController();
+    const ask = vi.fn<Ask>(async () => { left.abort(new Error("gone")); return page(1,2,2); });
+    await expect(fetchBuildingTile(x, y, { ...from(ask), signal: left.signal })).rejects.toThrow("gone");
+    expect(ask).toHaveBeenCalledTimes(1);
+  });
+  it("passes the cancellation on to the question that is under way", async () => {
+    const left = new AbortController();
+    const ask = vi.fn<Ask>((_address, signal) => new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason))));
+    const tile = fetchBuildingTile(x, y, { ...from(ask), signal: left.signal });
+    left.abort(new Error("gone"));
+    await expect(tile).rejects.toThrow("gone");
+  });
+});
+describe("buildings that have arrived", () => {
+  const room = { tiles: 3, bytes: Infinity };
+  it("are not asked for again", async () => {
+    const ask = vworld(page());
+    const load = buildingSource(from(ask));
+    const first = await load(x, y, room);
+    expect(await load(x, y, room)).toBe(first);
+    expect(ask).toHaveBeenCalledTimes(1);
+  });
+  it("are asked for again after a failure", async () => {
+    const ask = vworld("null", page());
+    const load = buildingSource(from(ask));
+    await expect(load(x, y, room)).rejects.toThrow();
+    expect((await load(x, y, room)).features).toHaveLength(1);
+  });
+  it("make room by number, the longest unused first", async () => {
+    const ask = vi.fn<Ask>(async () => page());
+    const load = buildingSource(from(ask));
+    for (const column of [0, 1, 2, 0, 3]) await load(x + column, y, room);
+    ask.mockClear();
+    for (const column of [0, 2, 3]) await load(x + column, y, room);
+    expect(ask).not.toHaveBeenCalled();
+    await load(x + 1, y, room);
+    expect(ask).toHaveBeenCalledTimes(1);
+  });
+  it("make room by size", async () => {
+    const ask = vi.fn<Ask>(async () => page());
+    const load = buildingSource(from(ask));
+    const two = { tiles: 99, bytes: page().length * 4 * 2 };
+    for (const column of [0, 1, 2]) await load(x + column, y, two);
+    ask.mockClear();
+    for (const column of [1, 2]) await load(x + column, y, two);
+    expect(ask).not.toHaveBeenCalled();
+    await load(x, y, two);
+    expect(ask).toHaveBeenCalledTimes(1);
   });
 });
 describe("city scene", () => {
@@ -86,13 +135,33 @@ describe("city scene", () => {
     expect(buildingsActive("flat",18,false)).toBe(false);
   });
   it("bounds tile cache and concurrency and excludes picking", () => {
-    const layer = makeBuildingLayer({mobile:true,issueActive:false,retry:0,onStatus:vi.fn()});
+    const layer = makeBuildingLayer({mobile:true,issueActive:false,retry:0,source:vi.fn(),onStatus:vi.fn()});
     expect(layer.props).toMatchObject({ minZoom:16,maxZoom:16,visibleMinZoom:16,maxRequests:2,maxCacheSize:32,maxCacheByteSize:24*1024*1024,pickable:false });
   });
 });
 
 
 describe("building tile lifecycle", () => {
+  it("gets a tile from the source and says how that went, except for a tile that has left the screen", async () => {
+    const tile = { type: "FeatureCollection", features: [], metadata: { fetchedAt: "2026-12-24T00:00:00Z" } };
+    const source = vi.fn(), onStatus = vi.fn();
+    const layer = makeBuildingLayer({ mobile: true, issueActive: false, retry: 0, source, onStatus });
+    const on = new AbortController().signal, left = AbortSignal.abort();
+    const get = async (signal: AbortSignal) => layer.props.getTileData!({ index: { x: 3, y: 5, z: 16 }, id: "3-5-16", signal } as never);
+    source.mockResolvedValueOnce(tile);
+    expect(await get(on)).toBe(tile);
+    expect(source).toHaveBeenCalledWith(3, 5, { tiles: 32, bytes: 24 * 1024 * 1024 }, on);
+    expect(onStatus.mock.calls).toEqual([["3-5-16", false, "2026-12-24T00:00:00Z"]]);
+    source.mockRejectedValueOnce(new Error("no"));
+    await expect(get(on)).rejects.toThrow("no");
+    expect(onStatus).toHaveBeenLastCalledWith("3-5-16", true);
+    onStatus.mockClear();
+    source.mockRejectedValueOnce(new Error("gone"));
+    await expect(get(left)).rejects.toThrow("gone");
+    source.mockResolvedValueOnce(tile);
+    await get(left);
+    expect(onStatus).not.toHaveBeenCalled();
+  });
   const viewport = (longitude: number) => new WebMercatorViewport({width:400,height:400,longitude,latitude:35.824,zoom:16,pitch:45});
   it("cancels requests as soon as their tiles leave the viewport", async () => {
     const signals: AbortSignal[] = [];

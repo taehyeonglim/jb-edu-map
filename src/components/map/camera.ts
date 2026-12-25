@@ -1,6 +1,7 @@
-import { FlyToInterpolator, WebMercatorViewport } from "@deck.gl/core";
+import { FlyToInterpolator, WebMercatorViewport, type InteractionState } from "@deck.gl/core";
 
 import type { Bbox } from "@/lib/geo/geo";
+import type { HudRect, MapInsets } from "./useHudLayout";
 
 // Preserve the geometry helpers used by legacy camera tests; the app uses road only.
 type MapDisplayMode = "road" | "terrain";
@@ -16,6 +17,9 @@ export const VIEW_LIMITS = {
   minPitch: 0,
   maxPitch: 72,
 } as const;
+
+/** The closest view the app picks by itself: a selected school. */
+export const SCHOOL_ZOOM = 16;
 
 // deck.gl 9.4's MapController accepts `maxBounds`/`rubberBand` directly (see
 // ControllerOptions in @deck.gl/core/dist/controllers/controller.d.ts) — no
@@ -76,113 +80,149 @@ function bboxCorners3D(bbox: Bbox, elevations: readonly number[]): FitPoint[] {
 export interface FitViewOptions {
   pitch: number;
   bearing: number;
-  /** Minimum on-screen distance (px) from every point to the canvas edge. */
+  /** Minimum on-screen distance (px) from every point to the edge of the free area. */
   padding: number;
   minZoom: number;
   maxZoom: number;
+  /** Canvas space covered by controls on each side. Defaults to none. */
+  insets?: MapInsets;
+  /** A card in the bottom-right corner of that area. No point may end up behind it. */
+  corner?: Pick<HudRect, "left" | "top">;
 }
 
 type FitResult = { longitude: number; latitude: number; zoom: number };
 
-function isContained(
-  viewport: WebMercatorViewport,
-  points: readonly FitPoint[],
-  size: Size,
-  padding: number,
-): boolean {
-  for (const point of points) {
-    const [x, y] = viewport.project([point[0], point[1], point[2] ?? 0]);
-    if (x < padding || x > size.width - padding || y < padding || y > size.height - padding) {
-      return false;
-    }
+const NO_INSETS: MapInsets = { top: 0, right: 0, bottom: 0, left: 0 };
+
+type Pixel = [number, number];
+
+function boxAround(pixels: readonly Pixel[]) {
+  const box = { left: Infinity, top: Infinity, right: -Infinity, bottom: -Infinity };
+  for (const [x, y] of pixels) {
+    box.left = Math.min(box.left, x);
+    box.right = Math.max(box.right, x);
+    box.top = Math.min(box.top, y);
+    box.bottom = Math.max(box.bottom, y);
   }
-  return true;
+  return box;
 }
 
 /**
- * Fits a camera to a set of ground points (e.g. a bbox's corners, plus any
- * label anchor points that must also stay on-screen) at a *fixed, non-zero*
- * pitch/bearing.
+ * The shortest way left and up that brings every pixel out from behind the
+ * corner card, going no further than `room`. Null when there is not enough.
+ */
+function stepAside(pixels: readonly Pixel[], corner: { left: number; top: number }, room: Pixel): Pixel | null {
+  const behind = pixels.filter(([x, y]) => x > corner.left - room[0] && y > corner.top);
+  let best: Pixel | null = null;
+  for (const left of [0, ...behind.map(([x]) => x - corner.left)]) {
+    if (left < 0 || left > room[0]) continue;
+    const up = behind.reduce((most, [x, y]) => (x - left > corner.left ? Math.max(most, y - corner.top) : most), 0);
+    if (up <= room[1] && (!best || Math.hypot(left, up) < Math.hypot(...best))) best = [left, up];
+  }
+  return best;
+}
+
+/**
+ * Finds the closest camera, at a fixed pitch/bearing, that keeps every point
+ * inside the part of the canvas no control covers, and centers them there.
  *
- * `WebMercatorViewport.fitBounds()` is flat-only (its own type doc says
- * "Only supports non-perspective mode": it always computes for pitch 0 /
- * bearing 0, regardless of what's passed into the constructor beforehand —
- * verified directly against @deck.gl/core 9.4.0). Tilting and rotating the
- * camera afterward, uncompensated, changes what's actually visible within
- * the same frustum — corners of the flat-fit bbox can end up clipped outside
- * the canvas. This function starts from that flat fit as a reasonable
- * initial guess, then iteratively corrects for the pitch/bearing by
- * projecting every input point through a *pitched* viewport and:
- *   1. zooming out (in 0.05 steps, down to `minZoom`) until every point's
- *      projected pixel position falls within the padded frame, then
- *   2. re-centering on the pixel-space bounding-box center of the
- *      (now-contained) projected points, by unprojecting that pixel back to
- *      a ground [lng, lat] and using it as the new camera target.
- * Steps 1-2 together are one "pass"; a handful of passes converge quickly in
- * practice (re-centering shifts the projected pixel positions only a little
- * each time) — capped at 3 passes regardless.
+ * `WebMercatorViewport.fitBounds()` is flat-only, so each candidate zoom is
+ * checked by projecting the points through the real pitched, full-size
+ * viewport. Position and zoom are solved together: panning for one zoom and
+ * then letting deck.gl clamp to another is what used to open the map with the
+ * province behind the header.
  *
- * Task B — `points` may carry an elevation (`FitPoint`'s optional 3rd
- * element, z, meters, defaults to 0): a point with z>0 projects to a
- * DIFFERENT screen position than the ground point directly below it once
- * `pitch` is non-zero, so `fitRegion`'s top-face corners (below) genuinely
- * need their own containment check, not just the flat footprint's.
+ * `points` may carry an elevation (`FitPoint`'s optional 3rd element, meters):
+ * a raised point projects somewhere else than the ground below it once the
+ * camera is pitched, which `fitRegion`'s top-face corners rely on.
+ *
+ * When even `minZoom` cannot contain the points they are still centered.
  */
 export function fitViewToPoints(points: readonly FitPoint[], size: Size, opts: FitViewOptions): FitResult {
-  const { pitch, bearing, padding, minZoom, maxZoom } = opts;
+  const { pitch, bearing, padding, minZoom, maxZoom, insets = NO_INSETS, corner } = opts;
+  const area = {
+    left: insets.left + padding,
+    top: insets.top + padding,
+    right: size.width - insets.right - padding,
+    bottom: size.height - insets.bottom - padding,
+  };
+  const middle: [number, number] = [(area.left + area.right) / 2, (area.top + area.bottom) / 2];
+  const lngs = points.map((point) => point[0]);
+  const lats = points.map((point) => point[1]);
+  const anchor: [number, number] = [
+    (Math.min(...lngs) + Math.max(...lngs)) / 2,
+    (Math.min(...lats) + Math.max(...lats)) / 2,
+  ];
 
-  let minLng = Infinity;
-  let minLat = Infinity;
-  let maxLng = -Infinity;
-  let maxLat = -Infinity;
-  for (const [lng, lat] of points) {
-    if (lng < minLng) minLng = lng;
-    if (lat < minLat) minLat = lat;
-    if (lng > maxLng) maxLng = lng;
-    if (lat > maxLat) maxLat = lat;
-  }
-
-  const flat = new WebMercatorViewport({ width: size.width, height: size.height }).fitBounds(
-    [
-      [minLng, minLat],
-      [maxLng, maxLat],
-    ],
-    { padding },
-  );
-
-  let longitude = flat.longitude;
-  let latitude = flat.latitude;
-  let zoom = Math.min(flat.zoom, maxZoom);
-
-  const RECENTER_PASSES = 3;
-  const ZOOM_STEP = 0.05;
-
-  for (let pass = 0; pass < RECENTER_PASSES; pass++) {
-    let viewport = new WebMercatorViewport({ width: size.width, height: size.height, longitude, latitude, zoom, pitch, bearing });
-
-    while (!isContained(viewport, points, size, padding)) {
-      if (zoom <= minZoom) break;
-      zoom = Math.max(minZoom, zoom - ZOOM_STEP);
-      viewport = new WebMercatorViewport({ width: size.width, height: size.height, longitude, latitude, zoom, pitch, bearing });
+  const place = (zoom: number): FitResult & { fits: boolean } => {
+    const at = (longitude: number, latitude: number) =>
+      new WebMercatorViewport({ width: size.width, height: size.height, longitude, latitude, zoom, pitch, bearing });
+    /** The camera center that shows `lngLat` in the middle of the free area, or that far left of and above it. */
+    const centering = (viewport: WebMercatorViewport, lngLat: number[], [left, up]: Pixel = [0, 0]) => {
+      const moved = viewport.panByPosition(lngLat, [middle[0] - left, middle[1] - up]);
+      return { longitude: moved.longitude ?? anchor[0], latitude: moved.latitude ?? anchor[1] };
+    };
+    let center = centering(at(...anchor), anchor);
+    // Tilted, a step up the screen also changes the size of things a little. That takes a few passes to settle.
+    for (let pass = 0; pass < (corner ? 7 : 4); pass++) {
+      const viewport = at(center.longitude, center.latitude);
+      const pixels = points.map((point) => viewport.project([point[0], point[1], point[2] ?? 0]).slice(0, 2) as Pixel);
+      const box = boxAround(pixels);
+      const spare: Pixel = [(area.right - area.left - box.right + box.left) / 2, (area.bottom - area.top - box.bottom + box.top) / 2];
+      if (spare[0] < 0 || spare[1] < 0) break;
+      if (box.left >= area.left && box.right <= area.right && box.top >= area.top && box.bottom <= area.bottom && pass > 0
+        && !(corner && pixels.some(([x, y]) => x > corner.left && y > corner.top)))
+        return { ...center, zoom, fits: true };
+      const x = (box.left + box.right) / 2, y = (box.top + box.bottom) / 2;
+      const aside: Pixel | null = corner
+        ? stepAside(pixels.map((p): Pixel => [p[0] + middle[0] - x, p[1] + middle[1] - y]), { left: corner.left - 0.5, top: corner.top - 0.5 }, spare)
+        : [0, 0];
+      if (!aside) break;
+      center = centering(viewport, viewport.unproject([x, y]), aside);
     }
+    return { ...center, zoom, fits: false };
+  };
 
-    let minX = Infinity;
-    let minY = Infinity;
-    let maxX = -Infinity;
-    let maxY = -Infinity;
-    for (const point of points) {
-      const [x, y] = viewport.project([point[0], point[1], point[2] ?? 0]);
-      if (x < minX) minX = x;
-      if (y < minY) minY = y;
-      if (x > maxX) maxX = x;
-      if (y > maxY) maxY = y;
+  let best = place(maxZoom);
+  if (!best.fits) {
+    best = place(minZoom);
+    let low = minZoom;
+    let high = maxZoom;
+    for (let step = 0; step < 14; step++) {
+      const candidate = place((low + high) / 2);
+      if (candidate.fits) {
+        best = candidate;
+        low = candidate.zoom;
+      } else high = candidate.zoom;
     }
-    const [newLng, newLat] = viewport.unproject([(minX + maxX) / 2, (minY + maxY) / 2]);
-    longitude = newLng;
-    latitude = newLat;
   }
+  return { longitude: best.longitude, latitude: best.latitude, zoom: best.zoom };
+}
 
-  return { longitude, latitude, zoom };
+/** What the app knows about the room left for the map. */
+export interface FrameOptions {
+  /** Space covered by the header and the side panel. */
+  insets?: MapInsets;
+  /** The legend card in the bottom-right corner; the map may use the space beside it or above it. */
+  legend?: HudRect | null;
+  /** The pitch the scene will really use, so nothing has to be corrected after the fit. */
+  pitch?: number;
+  /** The outline of what has to be in view. Without it the bounding box is, whose corners may be empty. */
+  outline?: readonly LngLat[];
+}
+
+const LEGEND_GAP = 12;
+const cornerOf = (legend?: HudRect | null) => (legend ? { left: legend.left - LEGEND_GAP, top: legend.top - LEGEND_GAP } : undefined);
+
+/** Whether a move is the user's. deck.gl says of the app's own flights only that they are under way, and of a wheel turned during one also what it does. */
+export const byHand = ({ inTransition, isDragging, isPanning, isZooming }: InteractionState) => !inTransition || !!(isDragging || isPanning || isZooming);
+
+/** Whether the camera still is where the app last put it. Flights end with rounding noise. */
+export function sameView(a: FitResult | null | undefined, b: FitResult | null | undefined): boolean {
+  return !!a && !!b &&
+    Math.abs(a.longitude - b.longitude) < 1e-5 &&
+    Math.abs(a.latitude - b.latitude) < 1e-5 &&
+    Math.abs(a.zoom - b.zoom) < 1e-3;
 }
 
 /** The subset of a deck.gl MapViewState this module produces. */
@@ -192,7 +232,10 @@ type OverviewViewState = {
   zoom: number;
   pitch: number;
   bearing: number;
-} & Omit<typeof VIEW_LIMITS, "maxZoom"> & { maxZoom: number };
+} & Omit<typeof VIEW_LIMITS, "minZoom" | "maxZoom"> & { minZoom: number; maxZoom: number };
+
+/** Lowest zoom the overview may fall to on a small screen; only a floor for the search. */
+const OVERVIEW_FLOOR_ZOOM = 5;
 
 /**
  * Computes the camera view state that frames `bbox` (e.g. `unionBbox` of all
@@ -201,23 +244,31 @@ type OverviewViewState = {
  * `initialViewState`. Label points are included (not just the bbox corners)
  * because a region's tallest/farthest label can otherwise land outside the
  * frame even when the polygon bbox itself just barely fits.
+ *
+ * On a phone the whole province needs a lower zoom than `VIEW_LIMITS.minZoom`.
+ * The returned `minZoom` follows the fit there, so deck.gl never clamps the
+ * camera to a zoom this position was not computed for.
  */
-export function fitOverview(bbox: Bbox, labelPoints: readonly LngLat[], size: Size, mode: MapDisplayMode = "terrain"): OverviewViewState {
-  const points = [...bboxCorners(bbox), ...labelPoints];
+export function fitOverview(bbox: Bbox, labelPoints: readonly LngLat[], size: Size, mode: MapDisplayMode = "terrain", frame: FrameOptions = {}): OverviewViewState {
+  const points = [...(frame.outline ?? bboxCorners(bbox)), ...labelPoints];
+  const pitch = mode === "road" ? frame.pitch ?? 0 : OVERVIEW_PITCH;
   const { longitude, latitude, zoom } = fitViewToPoints(points, size, {
-    pitch: mode === "road" ? 0 : OVERVIEW_PITCH,
+    pitch,
     bearing: OVERVIEW_BEARING,
-    padding: 60,
-    minZoom: VIEW_LIMITS.minZoom,
+    padding: mode === "road" ? 16 : 60,
+    minZoom: mode === "road" ? OVERVIEW_FLOOR_ZOOM : VIEW_LIMITS.minZoom,
     maxZoom: VIEW_LIMITS.maxZoom,
+    insets: frame.insets,
+    corner: cornerOf(frame.legend),
   });
   return {
     longitude,
     latitude,
     zoom,
-    pitch: mode === "road" ? 0 : OVERVIEW_PITCH,
+    pitch,
     bearing: OVERVIEW_BEARING,
     ...VIEW_LIMITS,
+    minZoom: Math.min(VIEW_LIMITS.minZoom, zoom),
     maxZoom: mode === "road" ? 18 : 14,
   };
 }
@@ -229,7 +280,10 @@ type RegionViewState = OverviewViewState & {
 
 const FIT_REGION_PITCH = 58;
 
-export interface FitRegionOptions {
+/** Air above and below a 시군: less of it where the controls leave little height, or there would be nothing but air. */
+const regionPadding = ({ height }: Size, { top, bottom }: MapInsets) => Math.min(80, (height - top - bottom) / 5);
+
+export interface FitRegionOptions extends FrameOptions {
   mode?: MapDisplayMode;
   /**
    * Task B — the region top-face height CEILING (meters, same units as
@@ -258,19 +312,22 @@ export interface FitRegionOptions {
 export function fitRegion(bbox: Bbox, size: Size, opts?: FitRegionOptions): RegionViewState {
   const mode = opts?.mode ?? "terrain";
   const maxElevation = mode === "road" ? 0 : opts?.maxElevation ?? 0;
-  const points = bboxCorners3D(bbox, [0, maxElevation]);
+  const points = opts?.outline ?? bboxCorners3D(bbox, [0, maxElevation]);
+  const pitch = mode === "road" ? opts?.pitch ?? 0 : FIT_REGION_PITCH;
   const { longitude, latitude, zoom } = fitViewToPoints(points, size, {
-    pitch: mode === "road" ? 0 : FIT_REGION_PITCH,
+    pitch,
     bearing: OVERVIEW_BEARING,
-    padding: 80,
+    padding: regionPadding(size, opts?.insets ?? NO_INSETS),
     minZoom: VIEW_LIMITS.minZoom,
     maxZoom: 12,
+    insets: opts?.insets,
+    corner: cornerOf(opts?.legend),
   });
   return {
     longitude,
     latitude,
     zoom,
-    pitch: mode === "road" ? 0 : FIT_REGION_PITCH,
+    pitch,
     bearing: OVERVIEW_BEARING,
     ...VIEW_LIMITS,
     maxZoom: mode === "road" ? 18 : 14,

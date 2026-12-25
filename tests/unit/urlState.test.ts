@@ -67,3 +67,11 @@ describe("indicator + region together", () => {
     expect(result.region).toBeNull();
   });
 });
+
+describe("year URL param", () => {
+  it("is absent for the latest survey and a number otherwise", () => {
+    expect(loadMapQuery("").year).toBeNull();
+    expect(loadMapQuery("?year=2023").year).toBe(2023);
+    expect(loadMapQuery("?year=soon").year).toBeNull();
+  });
+});

@@ -42,6 +42,12 @@ const HEADER = [
   "교지면적", // 24
   "교원수_정규_사서_계", // 25
   "교원수_정규_상담_계", // 26
+  "1학년_학생수_계", // 27
+  "2학년_학생수_계", // 28
+  "3학년_학생수_계", // 29
+  "4학년_학생수_계", // 30
+  "5학년_학생수_계", // 31
+  "6학년_학생수_계", // 32
 ];
 
 type RawRow = (string | number | null)[];
@@ -75,6 +81,10 @@ const DATA_ROW_DEFAULTS = {
   교원수_정규_상담_계: 0,
 };
 
+/** Every grade column is a number in the real sheet, 0 where the level has no such grade. */
+const grades = (...counts: number[]) =>
+  Object.fromEntries([1, 2, 3, 4, 5, 6].map((n, i) => [`${n}학년_학생수_계`, counts[i] ?? 0]));
+
 function makeWorkbookBuffer(): Buffer {
   const aoa: RawRow[] = [
     ["■ 2026년 유·초·중등 교육통계 학교별 주요 현황"],
@@ -89,6 +99,7 @@ function makeWorkbookBuffer(): Buffer {
       행정구: "전주시",
       학교급: "초등학교",
       학교명: "전주초등학교",
+      ...grades(10, 15, 15, 20, 20, 20),
       "학교코드\r\n(KEDI)": "4511001",
       본분교: "본교",
       상태: "기존(원)교",
@@ -102,6 +113,7 @@ function makeWorkbookBuffer(): Buffer {
       행정구: "전주시",
       학교급: "중학교",
       학교명: "전주중학교",
+      ...grades(30, 30, 40),
       본분교: "본교",
       상태: "기존(원)교",
       지역규모: "시",
@@ -115,6 +127,7 @@ function makeWorkbookBuffer(): Buffer {
       행정구: "전주시",
       학교급: "초등학교",
       학교명: "전주초등학교 분교장",
+      ...grades(1, 1, 1, 1, 2, 2),
       본분교: "분교장",
       상태: "기존(원)교",
       지역규모: "면지역",
@@ -206,6 +219,7 @@ function makeWorkbookBuffer(): Buffer {
       행정구: "남원시",
       학교급: "중학교",
       학교명: "남원중학교",
+      ...grades(30, 30, 40),
       본분교: "본교",
       상태: "기존(원)교",
       지역규모: "면지역",
@@ -306,6 +320,42 @@ describe("readSchoolSheet", () => {
     const namwon = result.rows.find((r) => r.name === "남원중학교");
     expect(resting?.entrants).toBe(0);
     expect(namwon?.entrants).toBe(0);
+  });
+
+  it("adds up each grade per 시군 and level, branches included", () => {
+    expect(result.grades["52110"]).toEqual({ elem: [11, 16, 16, 21, 22, 22], mid: [30, 30, 40], high: [0, 0, 0] });
+    expect(result.grades["52190"].mid).toEqual([30, 30, 40]);
+  });
+
+  it("gives every 시군 a grade row, even one with no school of that level", () => {
+    expect(Object.keys(result.grades)).toHaveLength(14);
+    expect(result.grades["52800"]).toEqual({ elem: [0, 0, 0, 0, 0, 0], mid: [0, 0, 0], high: [0, 0, 0] });
+  });
+
+  it("never hands out a single school's grade counts", () => {
+    for (const row of result.rows) expect(Object.keys(row).filter((key) => /grade/i.test(key))).toEqual([]);
+  });
+
+  it("throws when a school's grades do not add up to its student count", () => {
+    const ws = XLSX.utils.aoa_to_sheet([
+      ["1) 조사 기준일 : 2026. 4. 1."],
+      HEADER,
+      makeRow({
+        ...DATA_ROW_DEFAULTS,
+        ...grades(10, 15, 15, 20, 20, 19),
+        시도: "전북",
+        행정구: "전주시",
+        학교급: "초등학교",
+        학교명: "전주초등학교",
+        본분교: "본교",
+        상태: "기존(원)교",
+        지역규모: "시",
+      }),
+    ]);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, KESS_SHEET_NAME);
+    const buf = XLSX.write(wb, { type: "buffer", bookType: "xlsx" }) as Buffer;
+    expect(() => readSchoolSheet(buf, 2026)).toThrow(/전주초등학교.*99.*100/);
   });
 
   it("throws immediately on an unmapped 행정구 value", () => {
