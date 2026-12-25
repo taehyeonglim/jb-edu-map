@@ -71,6 +71,16 @@ describe("pillarAt", () => {
     expect(at(middle, east)(foot[0] + 11, foot[1] - 5)).toBe("east");
   });
 
+  it("finds both of two schools that share one point: the lower along its own height, the higher above it", () => {
+    const low = { ...middle, id: "low", share: 0.2 }, high = { ...middle, id: "high", share: 0.6 };
+    const topOf = ({ share }: typeof middle) => pillarOnScreen(viewport, middle, share).top[1];
+    const onLow = (foot[1] + topOf(low)) / 2, above = (topOf(low) + topOf(high)) / 2;
+    for (const find of [at(low, high), at(high, low)]) for (const beside of [-7, -5, 0, 5, 7]) {
+      expect(find(foot[0] + beside, onLow), `${beside} px beside the foot`).toBe("low");
+      expect(find(foot[0] + beside, above), `${beside} px beside the upper half`).toBe("high");
+    }
+  });
+
   it("finds a school without a pillar at its dot", () => {
     expect(at({ ...middle, share: 0 })(foot[0] + 5, foot[1])).toBe("middle");
   });

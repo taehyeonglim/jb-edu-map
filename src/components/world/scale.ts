@@ -44,15 +44,16 @@ const PILLAR_PX = 3;
 
 /** The school whose pillar is at a point of the screen, within `radius` pixels of it. */
 export function pillarAt<T extends { lng: number; lat: number }>(viewport: PillarViewport, schools: readonly T[], shareOf: (school: T) => number, x: number, y: number, radius: number): T | null {
-  let best: { school: T; distance: number; footY: number } | null = null;
+  let best: { school: T; distance: number; footY: number; share: number } | null = null;
   for (const school of schools) {
-    const { foot, top } = pillarOnScreen(viewport, school, shareOf(school));
+    const share = shareOf(school), { foot, top } = pillarOnScreen(viewport, school, share);
     const dx = top[0] - foot[0], dy = top[1] - foot[1];
     const along = Math.min(1, Math.max(0, ((x - foot[0]) * dx + (y - foot[1]) * dy) / (dx * dx + dy * dy || 1)));
     const distance = Math.max(0, Math.hypot(foot[0] + along * dx - x, foot[1] + along * dy - y) - PILLAR_PX);
     if (distance > radius) continue;
-    // Where pillars cover each other, the one in front is the one that is seen.
-    if (!best || distance < best.distance || (distance === best.distance && foot[1] > best.footY)) best = { school, distance, footY: foot[1] };
+    // Where pillars cover each other, the one in front is the one that is seen. Of two schools on one point, the lower: the other one can still be pressed above it.
+    const level = best !== null && Math.abs(distance - best.distance) < 0.5;
+    if (!best || (level ? foot[1] > best.footY || (foot[1] === best.footY && share < best.share) : distance < best.distance)) best = { school, distance, footY: foot[1], share };
   }
   return best?.school ?? null;
 }
