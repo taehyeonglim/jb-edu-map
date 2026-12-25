@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, type ReactNode } from "react";
+import type { MapMarks } from "@/lib/legend";
 import type { MapMetricSpec } from "@/lib/mapMetrics";
 import { ACTIVE_PROFILE } from "@/lib/profiles";
 
@@ -21,7 +22,7 @@ export default function MetricLegend({
   metric: MapMetricSpec;
   density: boolean;
   densityUnavailable?: boolean;
-  mode?: "density" | "points" | "columns" | "pillars" | "lights" | "region";
+  mode?: MapMarks;
   /** Says more about the mark than its name, where the colours below do not. */
   markText?: string;
   sizeSamples?: { value: number; size: number }[];
@@ -33,7 +34,8 @@ export default function MetricLegend({
   const renderedMode = mode ?? (density ? "density" : metric.kind === "region" ? "region" : "points");
   const [expanded, setExpanded] = useState(false);
   const raised = renderedMode === "columns" || renderedMode === "pillars" || renderedMode === "lights";
-  const mark = { density: "", region: "", points: "점", columns: "원통", pillars: "기둥", lights: "빛" }[renderedMode];
+  const dots = renderedMode === "circles" || renderedMode === "points";
+  const mark = { density: "", region: "", circles: "원", points: "점", columns: "원통", pillars: "기둥", lights: "빛" }[renderedMode];
   const legend = renderedMode === "density"
     ? METRIC_RAMP.map((color, i) => ({
         color,
@@ -59,7 +61,7 @@ export default function MetricLegend({
       <p className="mt-1 text-xs text-ink-muted">
         {renderedMode === "density"
           ? "상대 집중도 · 낮음 → 높음"
-          : metric.regionOverlay ? `시군 면: 학생 증감률 · ${renderedMode === "points" ? "원" : mark}: 작은학교` : metric.kind === "region"
+          : metric.regionOverlay ? `시군 면: 학생 증감률 · ${dots ? "원" : mark}: 작은학교` : metric.kind === "region"
             ? "시군 단위"
             : `학교 단위 · ${markText ?? mark} · ${ACTIVE_PROFILE.province.shortName} 전체 기준`}
         <span className="block">{metric.date}</span>
@@ -98,8 +100,8 @@ export default function MetricLegend({
         </div>
       )}
       {contextualSchools && <p className="mt-2 text-[11px] text-ink-muted"><span style={{ color: `rgb(${CONTEXT_SCHOOL_COLOR.slice(0, 3).join(",")})` }}>○</span> 학교 위치 · 선택 지표의 학교별 값이 아닙니다.</p>}
-      {metric.regionOverlay && <p className="mt-2 text-[11px] text-ink-muted">{renderedMode === "points" ? "●" : `${mark}:`} 학생 60명 이하 본교 · 주황 테두리: 신입생 0명 강조 시</p>}
-      {metric.specialEducation && <p className="mt-2 text-[11px] text-ink-muted">{renderedMode === "points" ? "●" : `${mark}:`} 일반학교 특수학급 · ◆ 특수학교 (별도 집계)</p>}
+      {metric.regionOverlay && <p className="mt-2 text-[11px] text-ink-muted">{dots ? "●" : `${mark}:`} 학생 60명 이하 본교 · 주황 테두리: 신입생 0명 강조 시</p>}
+      {metric.specialEducation && <p className="mt-2 text-[11px] text-ink-muted">{dots ? "●" : `${mark}:`} 일반학교 특수학급 · ◆ 특수학교 (별도 집계)</p>}
       <p
         data-testid="legend-description"
         className="mt-2 hidden text-[11px] leading-relaxed text-ink-muted sm:block"

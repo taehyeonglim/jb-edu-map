@@ -1,5 +1,5 @@
 import MetricLegend from "@/components/panels/MetricLegend";
-import { lightsLegend, marksOf } from "@/lib/legend";
+import { growsWithValue, lightsLegend, marksOf } from "@/lib/legend";
 import { metricRadius, metricReferenceValues, type MapMetricSpec } from "@/lib/mapMetrics";
 import { ACTIVE_PROFILE } from "@/lib/profiles";
 import { chartHeight, chartValueText, type SchoolChartMetric } from "@/lib/schools/chart";
@@ -30,7 +30,7 @@ export default function MapLegend({ metric, raised, turnover, scene, schoolChart
 }) {
   const sizeSamples = (columnsVisible || raised) && chartMetric && !chartMetric.heightMode
     ? metricReferenceValues(metric.maximum).map((value) => ({ value, size: chartHeight(value, metric.maximum, zoom) / chartHeight(metric.maximum, metric.maximum, zoom) * 48 }))
-    : schoolChart === "auto" && !density && (metric.kind === "density" || metric.proportional)
+    : schoolChart === "auto" && !density && growsWithValue(metric)
       ? metricReferenceValues(metric.maximum).map((value) => ({ value, size: metricRadius(value, metric.maximum) }))
       : undefined;
   const lights = raised === "lights" ? lightsLegend(metric) : null;
@@ -40,7 +40,7 @@ export default function MapLegend({ metric, raised, turnover, scene, schoolChart
       metric={legend === metric.legend ? metric : { ...metric, legend }}
       density={density}
       markText={(legend === metric.legend && lights?.label) || undefined}
-      mode={marksOf({ metric, raised, density, columns: columnsVisible })}
+      mode={marksOf({ metric, raised, density, columns: columnsVisible, sized: schoolChart === "auto" })}
       contextualSchools={metric.kind === "region" && contextSchools}
       sizeSamples={sizeSamples}
       schoolSelected={schoolSelected}

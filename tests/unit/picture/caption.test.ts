@@ -6,9 +6,10 @@ import { loadBundle } from "@/lib/data/load";
 import { bundleForYear } from "@/lib/history/year";
 import type { SchoolHistoryFile } from "@/lib/history/types";
 import { INDICATORS } from "@/lib/indicators/registry";
-import { PUBLISHED_ISSUES as ISSUES } from "@/lib/issues/registry";
+import { issueById, PUBLISHED_ISSUES as ISSUES } from "@/lib/issues/registry";
 import { buildIssueModel } from "@/lib/issues/model";
 import type { EducationIssuesFile } from "@/lib/issues/types";
+import { marksOf } from "@/lib/legend";
 import { buildMapMetric } from "@/lib/mapMetrics";
 import { pictureCaption, pictureName, type PictureOf } from "@/lib/picture/caption";
 
@@ -62,9 +63,25 @@ describe("what a saved picture says about itself", () => {
     expect(caption({ indicatorId: "students_per_class", marks: "pillars" }).legend).toMatchObject({ key: "기둥 높이는 값에 비례", ramp: false });
     expect(caption({ indicatorId: "small_schools", marks: "pillars" }).legend.key).toBe("기둥 하나 = 학교 1곳");
     expect(caption({ marks: "density", world: false }).legend).toMatchObject({ key: "상대 집중도", ramp: true, items: [{ label: "낮음" }, {}, {}, {}, { label: "높음" }] });
-    expect(caption({ marks: "points", world: false }).legend.key).toBe("원 넓이는 값에 비례");
-    expect(caption({ indicatorId: "students_per_class", marks: "points", world: false }).legend.key).toBe("점 하나 = 학교 1곳");
+    expect(caption({ marks: "circles", world: false }).legend.key).toBe("원 넓이는 값에 비례");
+    expect(caption({ marks: "points", world: false }).legend.key).toBe("점 하나 = 학교 1곳");
     expect(caption({ marks: "points", world: false }).source).not.toContain("지형");
+  });
+
+  it("speaks of circles only where the map draws them as large as their value", () => {
+    const flat = (indicatorId: string, sized: boolean) => marksOf({ metric: buildMapMetric(bundle, indicatorId, null, facts), raised: null, density: false, columns: false, sized });
+    expect(flat("students_total", true)).toBe("circles");
+    // 표현 is set to dots, or to columns on the flat map: a school of ten pupils and one of 1,600 look alike.
+    expect(flat("students_total", false)).toBe("points");
+    expect(flat("students_per_class", true)).toBe("points");
+    expect(flat("rural_school_share", true)).toBe("region");
+  });
+
+  it("explains the diamonds, also where special schools are not counted", () => {
+    const special = issueById("special-education")!;
+    for (const metric of special.metrics) expect(caption({ issue: buildIssueModel(bundle, facts, special, metric), marks: "circles" }).note).toMatch(/^◆는 특수학교입니다\. /);
+    expect(caption({ indicatorId: "special_students", marks: "points" }).note.match(/◆/g)).toHaveLength(1);
+    expect(caption().note).not.toContain("◆");
   });
 
   it("has words for every metric and every education question", () => {

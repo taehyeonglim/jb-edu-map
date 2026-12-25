@@ -58,11 +58,10 @@ function legendOf(metric: MapMetricSpec, marks: MapMarks): PictureCaption["legen
     const { label, items: lights } = lightsLegend(metric);
     return { key: lights[0]?.label === label ? null : label, ramp: false, items: lights };
   }
-  const mark = { pillars: "기둥", columns: "원통", points: "점", region: "" }[marks];
+  const mark = { pillars: "기둥", columns: "원통", circles: "원", points: "점", region: "" }[marks];
   const key = marks === "region" ? "시군 단위"
-    : kind === "category" ? `${mark} 하나 = 학교 1곳`
-    : marks !== "points" ? `${mark} 높이는 값에 비례`
-    : kind === "density" || metric.proportional ? "원 넓이는 값에 비례" : "점 하나 = 학교 1곳";
+    : kind === "category" || marks === "points" ? `${mark} 하나 = 학교 1곳`
+    : `${mark} ${marks === "circles" ? "넓이" : "높이"}는 값에 비례`;
   return { key, ramp: false, items };
 }
 
@@ -92,7 +91,8 @@ export function pictureCaption({ bundle, indicatorId, metric, issue = null, regi
       ...(shown.length ? [`지도에 표시: ${shown.join(", ")}`] : []),
     ],
     legend: legendOf(metric, marks),
-    note: metric.note,
+    // Special schools have a mark of their own wherever special education is on the map, counted or not.
+    note: metric.specialEducation && !metric.note.includes("◆") ? `◆는 특수학교입니다. ${metric.note}` : metric.note,
     source: [
       `자료: ${from.join(", ")}`,
       ...(marks === "region" ? [] : [`학교 위치: ${SCHOOL_PLACES}`]),

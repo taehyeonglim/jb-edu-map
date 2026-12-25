@@ -6,6 +6,7 @@ import { ramp, STREET_FROM, STREET_TO } from "@/components/world/scale";
 import { ZoomFade } from "@/components/world/ZoomFade";
 import type { RegionsFeatureCollection } from "@/lib/data/types";
 import type { EducationIssuesFile, IssueMapModel, IssueResource } from "@/lib/issues/types";
+import { growsWithValue } from "@/lib/legend";
 import { CONTEXT_SCHOOL_COLOR, metricRadius, type MapMetricSpec, type MetricColor } from "@/lib/mapMetrics";
 import type { PositionedSchool } from "@/lib/schools/filter";
 import type { BasemapMode } from "../basemapPref";
@@ -137,7 +138,7 @@ export function makeMapLayers(input: MapLayersInput): LayersList {
 
 function schoolPoints({ metric, schools, highlightedSchoolId, issueModel, schoolFacts, emphasizeZero, selectedCode, compareCode, sizedPoints, densityVisible, world, onSchoolClick }: MapLayersInput) {
   const noEntrants = (id: string) => emphasizeZero && issueModel?.metric === "decline-small" && schoolFacts?.schools[id]?.entrants === 0;
-  const sized = sizedPoints && !densityVisible && (metric.kind === "density" || metric.proportional);
+  const sized = sizedPoints && !densityVisible && growsWithValue(metric);
   const plainLine = world && !world.raised ? DOT_LINE : SURFACE_LINE;
   const lineTriggers = [highlightedSchoolId, emphasizeZero, issueModel, schoolFacts, plainLine];
   const lightColor = world?.raised && sizedPoints ? metric.light?.color : null;

@@ -1,10 +1,20 @@
 import type { MapMetricSpec, MetricColor } from "./mapMetrics";
 
-/** What stands for a value on the map. */
-export type MapMarks = "lights" | "pillars" | "columns" | "density" | "points" | "region";
+/** What stands for a value on the map. A circle is as large as its value, a point only shows where a school is. */
+export type MapMarks = "lights" | "pillars" | "columns" | "density" | "circles" | "points" | "region";
 
-export const marksOf = ({ metric, raised, density, columns }: { metric: MapMetricSpec; raised: "lights" | "pillars" | null; density: boolean; columns: boolean }): MapMarks =>
-  raised ?? (density ? "density" : columns ? "columns" : metric.kind === "region" ? "region" : "points");
+/** Whether the value of a school can be the area of a circle. */
+export const growsWithValue = (metric: MapMetricSpec) => metric.kind === "density" || !!metric.proportional;
+
+export const marksOf = ({ metric, raised, density, columns, sized }: {
+  metric: MapMetricSpec;
+  raised: "lights" | "pillars" | null;
+  density: boolean;
+  columns: boolean;
+  /** Whether the settings of the map let circles grow. */
+  sized: boolean;
+}): MapMarks =>
+  raised ?? (density ? "density" : columns ? "columns" : metric.kind === "region" ? "region" : sized && growsWithValue(metric) ? "circles" : "points");
 
 export interface LegendItem { label: string; color: MetricColor }
 

@@ -322,7 +322,7 @@ export default function DeckMap({
   // ---- pictures
   const handOver = useShoot({
     shoot, deckRef, worldRef,
-    marks: marksOf({ metric, raised, density: densityVisible, columns: columnsVisible }),
+    marks: marksOf({ metric, raised, density: densityVisible, columns: columnsVisible, sized: schoolChart === "auto" }),
     ready: fontReady && (!world.on || world.backend !== null),
   });
   const onRendered = useCallback(() => { onAfterRender(); handOver(); }, [onAfterRender, handOver]);
