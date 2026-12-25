@@ -241,9 +241,9 @@ it("suggests questions about what is chosen, and asks them with one press", asyn
   expect(within(panel()).queryByRole("button", { name: /몇 번째인가요/ })).toBeNull();
 });
 
-it("asks the visitor to leave personal details out", async () => {
+it("says what is sent, and asks the visitor to leave personal details out", async () => {
   await open();
-  expect(box()).toHaveAccessibleDescription(/개인정보를 쓰지 마세요/);
+  expect(box()).toHaveAccessibleDescription(/질문은 앞의 문답 3개, 지도에서 고른 지표·시군·학교와 함께 Anthropic에 전송되고 30일 동안 보관되니 개인정보를 쓰지 마세요/);
   expect(box()).toHaveAttribute("maxlength", "300");
 });
 

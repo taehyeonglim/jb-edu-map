@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useEffectEvent, useLayoutEffect, useRef } from "react";
 
 import { examples, quotedIn, waits, type Turn } from "@/lib/ask/turns";
-import { LONGEST_QUESTION, type Place, type Spot } from "@/lib/ask/types";
+import { LONGEST_QUESTION, REMEMBERED, type Place, type Spot } from "@/lib/ask/types";
 import type { RunCommand } from "@/lib/commands/useMapCommand";
 import { useReducedMotion } from "@/lib/useReducedMotion";
 import EvidenceTable, { spotId } from "./EvidenceTable";
@@ -145,7 +145,7 @@ export default function AskPanel({ open, draft, about, run, onClose }: AskPanelP
           // The second half of a double click on 묻기 lands here.
           ? <button type="button" onClick={(event) => { if (event.detail < 2) stop(); }}>멈추기</button>
           : <button type="submit">묻기</button>}
-        <p id="ask-note">Claude가 이 지도의 자료에서 찾아 답합니다. 질문은 Anthropic에 30일 동안 보관되니 개인정보를 쓰지 마세요.</p>
+        <p id="ask-note">Claude가 이 지도의 자료에서 찾아 답합니다. 질문은 앞의 문답 {REMEMBERED}개, 지도에서 고른 지표·시군·학교와 함께 Anthropic에 전송되고 30일 동안 보관되니 개인정보를 쓰지 마세요.</p>
       </form>
       <p role="status" className="sr-only">{newest && words(newest)}</p>
       <div ref={conversation} className="cyber-ask-conversation">
