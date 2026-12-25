@@ -158,7 +158,7 @@ export default function DeckMap({
   const hudLayout = useHudLayout(containerRef);
   const gpu = useGpu(containerRef);
   const { scene, setScene, enabled: sceneChoice } = useScene();
-  const world = useWorld(scene === "city");
+  const world = useWorld(scene === "city", reduceMotion);
   const online = useOnline();
   const { able } = world;
   useEffect(() => {
@@ -191,13 +191,11 @@ export default function DeckMap({
 
   // ---- the city scene
   const worldRef = useRef<WorldHandle | null>(null);
+  const sceneSchools = useMemo(() => provinceSchools?.filter(hasCoordinates) ?? positionedSchools, [provinceSchools, positionedSchools]);
   const view = useMemo(() => world.on ? {
-    marks: marksFor({
-      metric, chart: schoolChart, selectedCode, compareCode, chosenId: highlightedSchoolId,
-      schools: provinceSchools?.filter(hasCoordinates) ?? positionedSchools,
-    }),
+    marks: marksFor({ metric, chart: schoolChart, selectedCode, compareCode, chosenId: highlightedSchoolId, schools: sceneSchools }),
     selectedCode, compareCode, arrival,
-  } : null, [world.on, metric, schoolChart, selectedCode, compareCode, arrival, highlightedSchoolId, provinceSchools, positionedSchools]);
+  } : null, [world.on, metric, schoolChart, selectedCode, compareCode, arrival, highlightedSchoolId, sceneSchools]);
   const raised = view && view.marks.kind !== "none" ? view.marks.kind : null;
   const pillarShare = useMemo(() => {
     if (!view) return null;
@@ -230,9 +228,10 @@ export default function DeckMap({
     (id: string) => { setSettingsOpen(false); onHighlightSchool(id, "map"); },
     [onHighlightSchool, setSettingsOpen],
   );
-  const { selectRegion, onDeckClick, pressHandlers, pillarUnder } = useSchoolPicking({
+  const { selectRegion, onDeckClick, pressHandlers, pillarUnder, regionUnder } = useSchoolPicking({
     deckRef,
     schools: positionedSchools,
+    sceneSchools,
     pillarShare,
     mobile,
     // On the plain overview a press chooses the 시군 first, then a school in it.
@@ -256,7 +255,7 @@ export default function DeckMap({
   const characterSet = useMemo(() => Array.from(mapCharset), [mapCharset]);
   const { fontReady, fontFamily } = useFontGate(mapCharset);
   const schoolText = useCallback((school: School) => metricSchoolLabel(metric, school), [metric]);
-  const getTooltip = useMapTooltip(texts.tooltipLines, chartMetric, pillarUnder);
+  const getTooltip = useMapTooltip(texts.tooltipLines, chartMetric, pillarUnder, regionUnder);
   const { handleWrapperKeyDown } = useRegionKeyboardNav({
     disabled: interactionBlocked,
     orderedCodes: texts.orderedCodes,
@@ -315,8 +314,8 @@ export default function DeckMap({
   const worldZoom = world.on ? zoom : 0;
   const posing = shoot !== null, roads = settings.roads && !posing;
   const worldLayers = useMemo(
-    () => (world.on ? { zoom: worldZoom, ready: world.backend !== null, raised: raised !== null, roads } : null),
-    [world.on, worldZoom, world.backend, raised, roads],
+    () => (world.on ? { zoom: worldZoom, ready: world.backend !== null, landed: world.landed, raised: raised !== null, roads } : null),
+    [world.on, worldZoom, world.backend, world.landed, raised, roads],
   );
 
   // ---- pictures
@@ -354,7 +353,9 @@ export default function DeckMap({
     new ZoomWidget({ id: "zoom", placement: "bottom-left", zoomInLabel: "확대", zoomOutLabel: "축소" }),
   ], [overview]);
 
-  const turnover = useTurnover(indicatorId, selectedCode, { shown: raised === "lights" && !issueModel, load: world.backend !== null });
+  // Counted over all schools, so the numbers would not fit the lights of only some.
+  const everySchool = (provinceSchools ?? schools ?? bundle.schools.schools).length === bundle.schools.schools.length;
+  const turnover = useTurnover(indicatorId, selectedCode, { shown: raised === "lights" && !issueModel && everySchool, load: world.backend !== null });
 
   const reopenFlat = () => {
     setScene("flat");

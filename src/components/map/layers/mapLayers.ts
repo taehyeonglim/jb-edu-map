@@ -57,6 +57,8 @@ export interface MapLayersInput {
     zoom: number;
     /** False while the scene is still loading. */
     ready: boolean;
+    /** False until its lights have come down. */
+    landed: boolean;
     /** Schools are lights or pillars, so their dots only mark the foot. */
     raised: boolean;
     /** Whether a road map takes over from the land when zoomed in. */
@@ -142,8 +144,8 @@ function schoolPoints({ metric, schools, highlightedSchoolId, issueModel, school
   const plainLine = world && !world.raised ? DOT_LINE : SURFACE_LINE;
   const lineTriggers = [highlightedSchoolId, emphasizeZero, issueModel, schoolFacts, plainLine];
   const lightColor = world?.raised && sizedPoints ? metric.light?.color : null;
-  // From far away a lit school is its own mark. Closer, a point shows where exactly it stands.
-  const foot = world?.raised ? Math.round(ramp(10, 11.5, world.zoom) * 8) / 8 : 1;
+  // From far away a lit school is its own mark. Closer, and until the lights have come down, a point shows where exactly it stands.
+  const foot = world?.raised && world.landed ? Math.round(ramp(10, 11.5, world.zoom) * 8) / 8 : 1;
   return makeFlatSchoolsLayer(
     metric.specialEducation ? schools.filter((s) => s.level !== "special") : schools,
     highlightedSchoolId,

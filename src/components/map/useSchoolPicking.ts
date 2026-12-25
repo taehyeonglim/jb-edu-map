@@ -13,12 +13,16 @@ import { recordE2eEvent } from "./e2eBridge";
 const DRAG_PX = 6;
 /** From this zoom on single pillars stand far enough apart to be pressed without choosing a 시군 first. */
 const PRESS_PILLARS_FROM = 9.6;
+/** How far beside a pillar a press still means its 시군. Small, for the land between pillars has to stay in reach. */
+const BESIDE_PX = 2;
 const onMapCanvas = (target: EventTarget) => target instanceof HTMLCanvasElement && target.id === "deckgl-overlay";
 
 /** Turns presses on the map into a chosen school or 시군. */
-export function useSchoolPicking({ deckRef, schools, pillarShare, mobile, schoolsFirst, pointsVisible, blocked, selectedCode, onSelectRegion, onSelectSchool, reselect }: {
+export function useSchoolPicking({ deckRef, schools, sceneSchools, pillarShare, mobile, schoolsFirst, pointsVisible, blocked, selectedCode, onSelectRegion, onSelectSchool, reselect }: {
   deckRef: RefObject<DeckGLRef | null>;
   schools: readonly PositionedSchool[];
+  /** Those with a mark in the city scene, which are more: the ones outside the chosen 시군 only step back. */
+  sceneSchools: readonly PositionedSchool[];
   /** Share of the full height that the city scene gives a school. Null when deck.gl draws the schools itself. */
   pillarShare: ((school: PositionedSchool) => number) | null;
   mobile: boolean;
@@ -56,18 +60,25 @@ export function useSchoolPicking({ deckRef, schools, pillarShare, mobile, school
     [schoolsFirst, pillarShare],
   );
 
-  const selectRegion = useCallback((code: string, info?: PickingInfo) => {
-    if (!isRegionCode(code)) return;
+  /** The 시군 whose lights or pillars are under the pointer. They lean over the land behind them, often that of another 시군, or over the sea. */
+  const regionUnder = useCallback(({ x, y, viewport }: Pick<PickingInfo, "x" | "y" | "viewport">) => {
+    if (!pointsVisible || !pillarShare || !viewport) return null;
+    return pillarAt(viewport as WebMercatorViewport, sceneSchools, pillarShare, x, y, BESIDE_PX)?.regionCode ?? null;
+  }, [pointsVisible, pillarShare, sceneSchools]);
+
+  const selectRegion = useCallback((onGround: string, info?: PickingInfo) => {
     // A press a few pixels beside a school dot lands on the 시군 below it.
     if (info && schoolsFirstIn(info.viewport)) {
       const schoolId = nearbySchoolId(info.x, info.y, info.viewport, info.layer?.context.deck);
       if (schoolId) return onSelectSchool(schoolId);
     }
+    const code = (info && regionUnder(info)) ?? onGround;
+    if (!isRegionCode(code)) return;
     recordE2eEvent({ type: "region-click", code, picked: true });
     // Choosing the same 시군 again changes nothing in the address, so the camera is sent back by hand.
     if (code === selectedCode) reselect();
     else onSelectRegion(code);
-  }, [schoolsFirstIn, nearbySchoolId, onSelectSchool, selectedCode, reselect, onSelectRegion]);
+  }, [schoolsFirstIn, nearbySchoolId, regionUnder, onSelectSchool, selectedCode, reselect, onSelectRegion]);
 
   const press = useRef<{ x: number; y: number; id: number; moved: boolean; handled: boolean } | null>(null);
 
@@ -81,9 +92,11 @@ export function useSchoolPicking({ deckRef, schools, pillarShare, mobile, school
     });
     if (info.picked) return;
     const schoolId = schoolsFirstIn(info.viewport) ? nearbySchoolId(info.x, info.y, info.viewport, deckRef.current?.deck) : null;
-    if (schoolId) onSelectSchool(schoolId);
+    if (schoolId) return onSelectSchool(schoolId);
+    const code = regionUnder(info);
+    if (code) selectRegion(code);
     else if (selectedCode !== null) onSelectRegion(null);
-  }, [deckRef, schoolsFirstIn, nearbySchoolId, onSelectSchool, selectedCode, onSelectRegion]);
+  }, [deckRef, schoolsFirstIn, nearbySchoolId, regionUnder, selectRegion, onSelectSchool, selectedCode, onSelectRegion]);
 
   /**
    * deck.gl's tap recognizer can miss a slow press or a busy GPU frame. The
@@ -108,11 +121,13 @@ export function useSchoolPicking({ deckRef, schools, pillarShare, mobile, school
       if (Math.hypot(event.clientX - start.x, event.clientY - start.y) > DRAG_PX) return;
       const bounds = event.currentTarget.getBoundingClientRect();
       const deck = deckRef.current?.deck, viewport = deck?.getViewports()[0];
-      if (!schoolsFirstIn(viewport)) return;
-      const schoolId = nearbySchoolId(event.clientX - bounds.left, event.clientY - bounds.top, viewport, deck);
-      if (schoolId) onSelectSchool(schoolId);
+      const x = event.clientX - bounds.left, y = event.clientY - bounds.top;
+      const schoolId = schoolsFirstIn(viewport) ? nearbySchoolId(x, y, viewport, deck) : null;
+      if (schoolId) return onSelectSchool(schoolId);
+      const code = regionUnder({ x, y, viewport });
+      if (code) selectRegion(code);
     },
-  }), [blocked, deckRef, nearbySchoolId, onSelectSchool, schoolsFirstIn]);
+  }), [blocked, deckRef, nearbySchoolId, onSelectSchool, regionUnder, selectRegion, schoolsFirstIn]);
 
   /** The school a press here would choose in the city scene, for its tooltip. */
   const pillarUnder = useCallback((info: PickingInfo) => {
@@ -120,5 +135,5 @@ export function useSchoolPicking({ deckRef, schools, pillarShare, mobile, school
     return id ? schools.find((school) => school.id === id) ?? null : null;
   }, [pillarShare, schoolsFirstIn, nearbySchoolId, schools]);
 
-  return { selectRegion, onDeckClick, pressHandlers, pillarUnder };
+  return { selectRegion, onDeckClick, pressHandlers, pillarUnder, regionUnder };
 }

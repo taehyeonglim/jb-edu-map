@@ -49,6 +49,42 @@ test("학생 한 명마다 빛 하나가 켜지고, 연도와 지표를 바꾸�
   expect(errors).toEqual([]);
 });
 
+test("빛이 오기 전에는 학교 자리를 점으로 보여준다", async ({ page }) => {
+  let answer = () => {};
+  const asked = new Promise<void>((resolve) => { answer = resolve; });
+  await page.route("**/world/world.json", async (route) => { await asked; await route.continue(); });
+  /** How strongly the dot of a school with students is drawn, and which school. */
+  const dot = () => page.evaluate(() => {
+    type Dots = { id: string; props: { data: { students: number }[]; getFillColor: (school: object) => number[] } };
+    const { props } = (window.__jbmap!.deck.props.layers as (Dots | null)[]).find((layer) => layer?.id === "schools")!;
+    return props.getFillColor(props.data.find(({ students }) => students > 0)!)[3];
+  });
+  await page.goto("/?world=gl");
+  await ready(page);
+  await expect(map(page)).toHaveAttribute("data-world", "loading");
+  expect(await dot()).toBeGreaterThan(200);
+  answer();
+  await expect(map(page)).toHaveAttribute("data-world", "webgl2", { timeout: 60000 });
+  // From far away the light says where the school is.
+  await expect.poll(dot).toBe(0);
+
+  // Back from the flat map the scene is built once more.
+  await map(page).evaluate((element) => {
+    const states: string[] = [];
+    new MutationObserver(() => { states.push((element as HTMLElement).dataset.world!); element.setAttribute("data-states", states.join(" ")); }).observe(element, { attributeFilter: ["data-world"] });
+  });
+  await page.getByRole("radio", { name: "평면 지도" }).click();
+  await expect(map(page)).toHaveAttribute("data-states", "off");
+  await page.getByRole("radio", { name: "입체 지도" }).click();
+  await expect(map(page)).toHaveAttribute("data-states", "off loading webgl2", { timeout: 60000 });
+});
+
+test("걸러 보는 동안에는 모든 학교의 꺼진 빛 수를 적지 않는다", async ({ page }) => {
+  await openWorld(page, "&schoolLevel=elem");
+  await expect(page.getByTestId("metric-legend")).toContainText("빛 하나 = 학생 1명");
+  await expect(page.getByTestId("light-turnover")).toHaveCount(0);
+});
+
 test("빛이 아무리 많아도 하나씩 따로 그리지 않는다", async ({ page }) => {
   // For a CPU an instance costs the same with three corners as with a hundred: with one per light, a frame took more than two seconds.
   await page.addInitScript(() => {
@@ -99,6 +135,27 @@ test("발밑이 아니라 빛기둥의 위쪽을 눌러도 그 학교가 선택�
   const box = (await page.locator("#deckgl-overlay").boundingBox())!;
   await page.mouse.click(box.x + at(0), box.y + at(1), { delay: 80 });
   await expect(page.getByTestId("school-hud")).toContainText("전주화정초등학교");
+});
+
+test("다른 시군이나 바다 위로 솟은 빛을 눌러도 그 빛의 시군이 선택된다", async ({ page }) => {
+  const { schools } = await (await page.request.get("/data/schools.json")).json() as { schools: { regionCode: string; lng: number; lat: number; students: number }[] };
+  for (const [code, name] of [["52130", "군산시"], ["52110", "전주시"]]) {
+    await openWorld(page);
+    const target = await page.evaluate(() => {
+      const [{ width, height, longitude, latitude, zoom, pitch }] = window.__jbmap!.deck.getViewports() as unknown as Record<string, number>[];
+      return { width, height, longitude, latitude, zoom, pitch };
+    });
+    const school = schools.filter(({ regionCode }) => regionCode === code).reduce((a, b) => (a.students > b.students ? a : b));
+    const { foot, top } = pillarOnScreen(new WebMercatorViewport(target), school, school.students / 1704);
+    const [x, y] = ([0, 1] as const).map((axis) => foot[axis] + (top[axis] - foot[axis]) * 0.85);
+    // What lies behind the light there is another 시군, or none.
+    expect(await page.evaluate(([x, y]) => (window.__jbmap!.deck.pickObject({ x, y, layerIds: ["regions"] })?.object as { properties: { code: string } } | undefined)?.properties.code, [x, y])).not.toBe(code);
+    const box = (await page.locator("#deckgl-overlay").boundingBox())!;
+    await page.mouse.move(box.x + x, box.y + y);
+    await expect(page.locator(".deck-tooltip")).toContainText(name);
+    await page.mouse.click(box.x + x, box.y + y, { delay: 80 });
+    await expect(page).toHaveURL(new RegExp(`region=${code}`));
+  }
 });
 
 test("브라우저 막대가 보이는 휴대폰에서도 고른 학교가 버튼과 출처 상자에 가리지 않는다", async ({ page }) => {

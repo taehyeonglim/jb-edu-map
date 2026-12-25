@@ -40,7 +40,8 @@ export default function WorldCanvas(props: {
   viewport: () => MapViewport | undefined;
   /** Makes deck.gl draw a frame now. */
   redraw: () => void;
-  onReady: (backend: World["backend"]) => void;
+  /** The scene is on screen, or, with null, no longer. */
+  onReady: (backend: World["backend"] | null) => void;
   /** The scene cannot be drawn, now or any more. */
   onFail: () => void;
 }) {
@@ -135,6 +136,7 @@ export default function WorldCanvas(props: {
       clearTimeout(rest);
       world.current = paint.current = null;
       made?.dispose();
+      latest.current.onReady(null);
     };
   }, []);
 

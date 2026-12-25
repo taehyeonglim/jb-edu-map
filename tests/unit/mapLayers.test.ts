@@ -8,6 +8,7 @@ import { makeMapLayers, type MapLayersInput } from "@/components/map/layers/mapL
 import { loadBundle } from "@/lib/data/load";
 import type { DataBundle } from "@/lib/data/types";
 import { buildMapMetric } from "@/lib/mapMetrics";
+import { hasCoordinates, type PositionedSchool } from "@/lib/schools/filter";
 
 let bundle: DataBundle;
 beforeAll(async () => { bundle = await loadBundle(async (url) => new Response(readFileSync(`public${url}`, "utf8"))); });
@@ -24,7 +25,7 @@ const layers = (input: Partial<MapLayersInput>) => {
 };
 
 // Their provider does not allow copies to be stored (13조 9항, 19조 4·6항 of the VWorld terms).
-it.each([["plain", null], ["city", { zoom: 15, ready: true, raised: true, roads: true }]] as const)("hides the road map and the buildings of another provider while a picture is taken of the %s map", (_, world) => {
+it.each([["plain", null], ["city", { zoom: 15, ready: true, landed: true, raised: true, roads: true }]] as const)("hides the road map and the buildings of another provider while a picture is taken of the %s map", (_, world) => {
   const onScreen = layers({ world }), inPicture = layers({ world, ownOnly: true });
   // Hidden, not dropped: their tiles are needed again a moment later.
   expect(inPicture.map(({ id }) => id)).toEqual(onScreen.map(({ id }) => id));
@@ -42,7 +43,7 @@ it("can put the same buildings on the map again after a picture", () => {
 });
 
 it("leaves borders and colours to the land of the city scene until a road map covers it", () => {
-  const close = { zoom: 15, ready: true, raised: true }, jeonju = { properties: { code: "52110" } };
+  const close = { zoom: 15, ready: true, landed: true, raised: true }, jeonju = { properties: { code: "52110" } };
   const metric = buildMapMetric(bundle, "closed_schools", null, null);
   /** How strongly deck.gl itself draws the borders and the colour of a 시군. */
   const strength = (world: MapLayersInput["world"]) => {
@@ -56,4 +57,17 @@ it("leaves borders and colours to the land of the city scene until a road map co
   expect(strength({ ...close, roads: true })).toEqual([true, true, true]);
   // Without the road map the land stays, and with it its own, finer borders.
   expect(strength({ ...close, roads: false })).toEqual([false, false, false]);
+});
+
+it("shows where the schools are until their lights are there", () => {
+  const schools = bundle.schools.schools.filter(hasCoordinates), school = schools.find(({ students }) => students)!;
+  const opacity = (ready: boolean, landed: boolean) => {
+    const dots = layers({ world: { zoom: 8.6, ready, landed, raised: true, roads: true }, schools, pointsVisible: true }).find(({ id }) => id === "schools")!;
+    return (dots.props as unknown as { getFillColor: (school: PositionedSchool) => number[] }).getFillColor(school)[3];
+  };
+  // The scene may take a while to load. Without dots there would be nothing but borders until then, and nothing for the lights to come down on.
+  expect(opacity(false, false)).toBeGreaterThan(200);
+  expect(opacity(true, false)).toBeGreaterThan(200);
+  // From far away a lit school is its own mark.
+  expect(opacity(true, true)).toBe(0);
 });

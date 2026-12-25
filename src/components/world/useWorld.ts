@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { preload } from "react-dom";
 import type { WorldAssets } from "./assets";
 import { worldChoice } from "./capability";
+import { ARRIVE_MS } from "./scale";
 
 let loading: Promise<WorldAssets> | null = null;
 /** The land, fetched once per page. */
@@ -23,11 +24,12 @@ function loadAssets(): Promise<WorldAssets> {
  * it so far. Anything that goes wrong ends in `on: false`, which is the map as
  * it looks without a graphics chip.
  */
-export function useWorld(wanted: boolean) {
+export function useWorld(wanted: boolean, reduceMotion: boolean) {
   const [choice] = useState(worldChoice);
   const [failed, setFailed] = useState(false);
   const [assets, setAssets] = useState<WorldAssets | null>(null);
   const [backend, setBackend] = useState<string | null>(null);
+  const [landed, setLanded] = useState(false);
   const able = choice !== "off" && !failed;
   const on = wanted && able;
   const onFail = useCallback(() => { setFailed(true); setBackend(null); }, []);
@@ -43,5 +45,10 @@ export function useWorld(wanted: boolean) {
     });
     return () => { dropped = true; };
   }, [on, onFail]);
-  return { on, /** Whether the raised view would be drawn like this, also while the flat one is on screen. */ able, webglOnly: choice === "webgl", assets, /** Set once the scene has replaced the plain map. */ backend: on ? backend : null, onReady: setBackend, onFail };
+  useEffect(() => {
+    if (!backend) return;
+    const timer = setTimeout(() => setLanded(true), reduceMotion ? 0 : ARRIVE_MS);
+    return () => { clearTimeout(timer); setLanded(false); };
+  }, [backend, reduceMotion]);
+  return { on, /** Whether the raised view would be drawn like this, also while the flat one is on screen. */ able, webglOnly: choice === "webgl", assets, /** Set once the scene has replaced the plain map. */ backend: on ? backend : null, /** Set once its lights have come down. */ landed: on && landed, onReady: setBackend, onFail };
 }

@@ -9,8 +9,13 @@ import type { School } from "@/lib/schools/types";
 import { schoolTooltipLines } from "@/lib/tooltipText";
 import { makeSchoolTooltip, makeTooltip } from "./tooltip";
 
-/** One tooltip for whatever is under the pointer: schools are plain rows, borders are GeoJSON features. */
-export function useMapTooltip(regionLines: (code: string) => string[] | null, chartMetric: SchoolChartMetric | null, pillarUnder: (info: PickingInfo) => School | null) {
+/** One tooltip for whatever is under the pointer: schools are plain rows, borders are GeoJSON features. It names what a press would choose. */
+export function useMapTooltip(
+  regionLines: (code: string) => string[] | null,
+  chartMetric: SchoolChartMetric | null,
+  pillarUnder: (info: PickingInfo) => School | null,
+  regionUnder: (info: PickingInfo) => string | null,
+) {
   return useMemo(() => {
     const ofRegion = makeTooltip(regionLines);
     const ofSchool = makeSchoolTooltip((school) => [
@@ -25,7 +30,9 @@ export function useMapTooltip(regionLines: (code: string) => string[] | null, ch
         const resource = info.object as IssueResource | undefined;
         return resource ? { text: `${resource.name}\n${resource.address ?? ""}` } : null;
       }
-      return layer?.startsWith("schools") || layer === "school-columns" ? ofSchool(info) : ofRegion(info);
+      if (layer?.startsWith("schools") || layer === "school-columns") return ofSchool(info);
+      const code = regionUnder(info);
+      return ofRegion(code ? { ...info, object: { properties: { code } } } : info);
     };
-  }, [regionLines, chartMetric, pillarUnder]);
+  }, [regionLines, chartMetric, pillarUnder, regionUnder]);
 }
