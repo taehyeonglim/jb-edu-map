@@ -194,6 +194,8 @@ export function useCamera({
       const otherRoom = roomKey(before.layout) !== roomKey(layout);
       if (resized || (otherRoom && (!touched.current || follows.current)))
         shot = sameView(current, before.overview) ? "overview" : !moved.current || sameView(current, before.view) ? before.shot : null;
+      // Its card is closed: there is nothing left to frame, and the map stays at the place.
+      if (shot === "school" && !located) shot = null;
       if (otherRoom && follows.current) { told = true; follows.current = shared; }
     }
 

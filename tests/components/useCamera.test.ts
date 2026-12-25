@@ -139,6 +139,23 @@ describe("useCamera", () => {
     expect(result.current.cameraViewState).toBe(school);
   });
 
+  it.each([["고른 시군 없이", null], ["시군을 고르고", "52110"]])("학교 카드를 닫은 뒤에는 창 크기가 바뀌어도 그 자리를 지킨다: %s", (_, code) => {
+    const { result, rerender } = renderHook(
+      ({ layout, school, asking }: { layout: HudLayout; school: School | null; asking: boolean }) => useCamera({ ...PLAIN, layout, selectedCode: code, selectedSchool: school, asking }),
+      { initialProps: { layout: layoutOf(1440, 900), school: null, asking: false } as { layout: HudLayout; school: School | null; asking: boolean } },
+    );
+    rerender({ layout: layoutOf(1440, 900), school: SCHOOL, asking: false });
+    const atSchool = place(result.current.cameraViewState);
+    act(() => { window.dispatchEvent(new Event("pointerdown")); });
+    rerender({ layout: layoutOf(1440, 900), school: null, asking: false });
+    rerender({ layout: layoutOf(1100, 720), school: null, asking: false });
+    expect(place(result.current.cameraViewState)).toEqual(atSchool);
+    // The same when a panel takes a part of the map and gives it back.
+    rerender({ layout: layoutOf(1100, 720, { left: 404 }), school: null, asking: true });
+    rerender({ layout: layoutOf(1100, 720), school: null, asking: false });
+    expect(place(result.current.cameraViewState)).toEqual(atSchool);
+  });
+
   describe("입체와 평면을 바꾸면", () => {
     const layout = layoutOf(1440, 900), elsewhere = { longitude: 127.1, latitude: 35.7, zoom: 11 };
     const atSchool = () => {
