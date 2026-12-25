@@ -26,7 +26,7 @@ export interface Outcome {
   input: number;
   cached: number;
   output: number;
-  /** What Claude's server said was wrong. */
+  /** What went wrong, where that is not our own word for it. */
   error?: string;
 }
 
@@ -59,8 +59,10 @@ export async function answer(request: AskRequest, { client, model, effort, signa
         ...(last && { tool_choice: { type: "none" as const } }),
       }, { signal });
     } catch (error) {
-      if (!signal.aborted) return { ...fail(whyNot(error)), error: error instanceof Anthropic.APIError ? [error.status, error.type, error.requestID].filter(Boolean).join(" ") : String(error) };
-      return (signal.reason as Error).name === "TimeoutError" ? fail("late") : end("left");
+      if (!signal.aborted) return { ...fail(whyNot(error)), error: error instanceof Anthropic.APIError && error.status ? [error.status, error.type, error.requestID].filter(Boolean).join(" ") : String(error) };
+      if ((signal.reason as Error).name !== "TimeoutError") return end("left");
+      // Not one reply in all that time: Claude's server lets us wait, and a shorter question would not change that.
+      return fail(used.turns ? "late" : "busy");
     }
 
     const { content, stop_reason, usage } = reply, read = usage.cache_read_input_tokens ?? 0;
@@ -80,7 +82,7 @@ export async function answer(request: AskRequest, { client, model, effort, signa
       emit({ type: "stage", stage: "writing" });
       continue;
     }
-    if (stop_reason !== "end_turn") return fail("broken");
+    if (stop_reason !== "end_turn") return { ...fail("broken"), error: String(stop_reason) };
 
     const checked = ground(content.flatMap((block) => (block.type === "text" ? [block.text] : [])).join(""), desk.tables, request.question);
     if ("parts" in checked) {

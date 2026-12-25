@@ -30,8 +30,8 @@ export interface AnswerPart {
   spot?: Spot;
 }
 
-/** Why there is no answer. "limit" is about the visitor, "spent" about the month. */
-export type AskFailure = "unproven" | "refused" | "busy" | "limit" | "spent" | "late" | "broken";
+/** Why there is no answer. "limit" is about the visitor, "spent" about the month, "broken" about our side, and "cut" about the connection between the two. */
+export type AskFailure = "unproven" | "refused" | "busy" | "limit" | "spent" | "late" | "broken" | "cut";
 
 export type AskEvent =
   /** Something is about to take a while: choosing what to look up, reading it and writing, writing once more after the check. */

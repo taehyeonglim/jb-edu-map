@@ -74,8 +74,8 @@ Node.js 22.x와 npm 10 이상을 사용합니다. `.nvmrc`가 22를 지정합니
 | `unproven` | 답의 숫자가 조회한 표와 두 번 맞지 않아 표만 표시 |
 | `refused` | Claude가 답하지 않음 |
 | `spent` | workspace의 지출 한도에 닿음 |
-| `busy` | Claude API가 붐빔 |
-| `late` | 55초를 넘김 |
+| `busy` | Claude API가 붐비거나 55초 동안 한 번도 답하지 않음 |
+| `late` | 조회는 했지만 55초 안에 답을 마치지 못함 |
 | `broken` | 그 밖의 오류. 이유는 같은 줄의 `error` |
 | `left` | 방문자가 답을 기다리지 않고 떠남 |
 

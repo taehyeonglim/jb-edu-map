@@ -31,7 +31,8 @@ const FAILURES: Record<NonNullable<Turn["failed"]>, { says: string; again?: true
   limit: { says: "짧은 시간에 너무 많이 물었습니다. 10분 뒤에 다시 물어보세요.", again: true },
   spent: { says: "이번 달에 답할 수 있는 양을 모두 썼습니다. 지도와 찾기는 그대로 쓸 수 있습니다." },
   late: { says: "답을 쓰는 데 너무 오래 걸려 멈췄습니다. 질문을 짧게 나누어 보세요.", again: true },
-  broken: { says: "답을 받지 못했습니다. 인터넷 연결을 확인하고 다시 물어보세요.", again: true },
+  broken: { says: "지금은 답할 수 없습니다. 지도와 찾기는 그대로 쓸 수 있습니다.", again: true },
+  cut: { says: "연결이 끊겼습니다. 인터넷 연결을 확인하고 다시 물어보세요.", again: true },
   stopped: { says: "멈췄습니다.", again: true },
 };
 const words = ({ answer, failed, stage }: Turn) => (answer ? answer.map(({ text }) => text).join("") : failed ? FAILURES[failed].says : STAGES[stage]);

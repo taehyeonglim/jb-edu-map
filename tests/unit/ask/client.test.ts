@@ -49,18 +49,25 @@ it("reads why a question is turned down", async () => {
   expect(await heard()).toEqual([{ type: "failed", why: "limit" }]);
 });
 
-it("says that something is broken when no answer comes", async () => {
-  const broken = { type: "failed", why: "broken" }, writing: AskEvent = { type: "stage", stage: "writing" };
-  server(["<!DOCTYPE html>\n<title>404</title>\n"], { status: 404 });
-  expect(await heard()).toEqual([broken]);
-  server([], { status: 400 });
-  expect(await heard()).toEqual([broken]);
-  server([line(writing)]);
-  expect(await heard()).toEqual([writing, broken]);
-  server([], { breaks: true });
-  expect(await heard()).toEqual([broken]);
+const failed = (why: string) => ({ type: "failed", why }), WRITING: AskEvent = { type: "stage", stage: "writing" };
+
+it.each([400, 403, 404, 500, 504])("does not blame the visitor's connection when the server turns the question away: %i", async (status) => {
+  server(["<!DOCTYPE html>\n<title>404</title>\n"], { status });
+  expect(await heard()).toEqual([failed("broken")]);
+  server([], { status });
+  expect(await heard()).toEqual([failed("broken")]);
+});
+
+it("says that the connection is gone when it is", async () => {
   vi.stubGlobal("fetch", async () => { throw new TypeError("Failed to fetch"); });
-  expect(await heard()).toEqual([broken]);
+  expect(await heard()).toEqual([failed("cut")]);
+  server([line(WRITING)], { breaks: true });
+  expect((await heard()).at(-1)).toEqual(failed("cut"));
+  server([line(WRITING)]);
+  expect(await heard()).toEqual([WRITING, failed("cut")]);
+  // A network that wants a visitor to sign in first answers everything with its own page.
+  server(["<!DOCTYPE html>\n<title>Wi-Fi</title>\n"]);
+  expect(await heard()).toEqual([failed("cut")]);
 });
 
 it("is silent once the visitor has stopped it", async () => {

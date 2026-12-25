@@ -183,7 +183,8 @@ it.each<[AskFailure, RegExp, boolean]>([
   ["limit", /10분 뒤에 다시/, true],
   ["spent", /이번 달.*찾기는 그대로/, false],
   ["late", /오래 걸려/, true],
-  ["broken", /답을 받지 못했습니다/, true],
+  ["broken", /지금은 답할 수 없습니다.*찾기는 그대로/, true],
+  ["cut", /연결이 끊겼습니다.*인터넷 연결을 확인/, true],
 ])("has words of its own for %s", async (why, words, again) => {
   const { say } = server();
   await open();

@@ -2,9 +2,10 @@ import type { AskEvent, AskRequest } from "./types";
 
 /** Sends a question to the server and passes on what comes back, line by line. Always ends with an answer or a failure, unless the visitor has stopped it. */
 export async function askMap(request: AskRequest, { signal, onEvent }: { signal: AbortSignal; onEvent: (event: AskEvent) => void }): Promise<void> {
-  let ended = false;
+  let ended = false, turnedAway = false;
   try {
-    const { body } = await fetch("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request), signal });
+    const { ok, body } = await fetch("/api/ask", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request), signal });
+    turnedAway = !ok;
     const reader = body!.pipeThrough(new TextDecoderStream()).getReader();
     let rest = "";
     for (;;) {
@@ -21,5 +22,5 @@ export async function askMap(request: AskRequest, { signal, onEvent }: { signal:
   } catch {
     // The connection is gone, or this was not our server. Told below.
   }
-  if (!ended && !signal.aborted) onEvent({ type: "failed", why: "broken" });
+  if (!ended && !signal.aborted) onEvent({ type: "failed", why: turnedAway ? "broken" : "cut" });
 }

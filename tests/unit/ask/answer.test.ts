@@ -9,9 +9,9 @@ const PUPILS = uses(["compare_regions", { indicator: "학생수" }]);
 const RIGHT = "전주시 학생은 70,444명으로 전북에서 가장 많습니다.", WRONG = "전주시 학생은 70,000명으로 전북에서 가장 많습니다.";
 const QUESTION: AskRequest = { question: "학생이 가장 많은 시군은?", earlier: [], map: { showing: "학생 분포", region: null, school: null, year: 2026 } };
 
-async function ask(turns: Parameters<typeof claude>, { model = "claude-opus-5-6", signal = new AbortController().signal, ...request }: Partial<AskRequest> & { model?: string; signal?: AbortSignal } = {}) {
+async function ask(turns: Parameters<typeof claude>, { model = "claude-opus-5-6", signal = new AbortController().signal, maxRetries = 0, ...request }: Partial<AskRequest> & { model?: string; signal?: AbortSignal; maxRetries?: number } = {}) {
   const { client, asked } = claude(...turns), events: AskEvent[] = [];
-  const outcome = await answer({ ...QUESTION, ...request }, { client, model, effort: "medium", signal, emit: (event) => { events.push(event); } });
+  const outcome = await answer({ ...QUESTION, ...request }, { client: client.withOptions({ maxRetries }), model, effort: "medium", signal, emit: (event) => { events.push(event); } });
   return { asked, events, outcome, kinds: events.map((event) => (event.type === "stage" ? event.stage : event.type === "failed" ? `failed: ${event.why}` : event.type)) };
 }
 
@@ -119,10 +119,22 @@ describe("no answer", () => {
     expect((await ask(Array<typeof PUPILS>(8).fill(PUPILS))).kinds.at(-1)).toBe("failed: late");
   });
 
+  it("tells the log why there was none, whatever it was", async () => {
+    expect((await ask([() => { throw new TypeError("fetch failed"); }])).outcome.error).toMatch(/^APIConnectionError: Connection to api\.anthropic\.com failed/);
+    expect((await ask([{ stop_reason: "max_tokens", content: [] }])).outcome.error).toBe("max_tokens");
+  });
+
   it("takes longer than a visitor waits", async () => {
     const hangs = (signal?: AbortSignal | null) => new Promise<Response>((_, reject) => signal!.addEventListener("abort", () => reject(signal!.reason)));
-    const { events, outcome } = await ask([hangs], { signal: AbortSignal.timeout(20) });
+    const { events, outcome } = await ask([PUPILS, hangs], { signal: AbortSignal.timeout(200) });
     expect([events.at(-1), outcome.ended]).toEqual([{ type: "failed", why: "late" }, "late"]);
+  });
+
+  it("is begun in all that time: that is not for a question that is too long", async () => {
+    // The SDK waits as long as Claude's server tells it to before it tries again.
+    const later = () => new Response("{}", { status: 429, headers: { "content-type": "application/json", "retry-after": "30" } });
+    const { events, outcome } = await ask([later], { signal: AbortSignal.timeout(20), maxRetries: 1 });
+    expect([events.at(-1), outcome.ended]).toEqual([{ type: "failed", why: "busy" }, "busy"]);
   });
 
   it("is of use once the visitor has left", async () => {
